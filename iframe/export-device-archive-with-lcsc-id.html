@@ -1,19 +1,16 @@
+<!--
+ @module export-device-archive-with-lcsc-id-page
+ @description 读取用户输入的 C 编号并导出旧版器件压缩包。
+-->
 <!doctype html>
 <html lang="zh-Hans">
 	<head>
-		<title></title>
+		<title>根据 C 编号导出器件</title>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<style>
-			@media (prefers-color-scheme: dark) {
-				body {
-					color: white;
-				}
-			}
-		</style>
+		<script src="/iframe/js/legacy-common.js"></script>
 	</head>
 	<body>
-		<p id="importTip" style="font-size: 11px"></p>
+		<p id="importTip" class="legacy-note"></p>
 		<textarea
 			id="lcscId"
 			rows="5"
@@ -22,54 +19,31 @@
 			autocomplete="off"
 			minlength="2"
 			spellcheck="false"
-			style="resize: none; width: 280px"
+			class="legacy-ids"
 			required="true"
 		></textarea>
 		<br />
 		<input id="exportButton" value="" type="button" />&nbsp;
-		<span id="messageBar" style="font-size: 11px"></span>
-		<script type="text/javascript">
-			var edaObj = (typeof eda !== 'undefined') ? eda : (window.parent && window.parent.eda);
-			function t(tag, ...args) {
-				if (edaObj && edaObj.sys_I18n) return edaObj.sys_I18n.text(tag, undefined, undefined, ...args);
-				return tag;
-			}
-
-			function applyI18n() {
-				var els = document.querySelectorAll('[data-i18n]');
-				for (var i = 0; i < els.length; i++) {
-					els[i].textContent = t(els[i].getAttribute('data-i18n'));
-				}
-				var phEls = document.querySelectorAll('[data-i18n-placeholder]');
-				for (var j = 0; j < phEls.length; j++) {
-					phEls[j].placeholder = t(phEls[j].getAttribute('data-i18n-placeholder'));
-				}
-				var titleEls = document.querySelectorAll('[data-i18n-title]');
-				for (var k = 0; k < titleEls.length; k++) {
-					titleEls[k].title = t(titleEls[k].getAttribute('data-i18n-title'));
-				}
-			}
-
+		<span id="messageBar" class="legacy-note"></span>
+		<script>
+			// 旧版 C 编号查询和导出
 			document.title = t('Export Device Archive');
 			document.getElementById('importTip').textContent = t('Exported files can be imported via Editor > File > Import > EasyEDA Pro.');
-			document.getElementById('lcscId').placeholder = t('Enter LCSC part numbers, separated by commas or newlines. Export will be from EasyEDA system library.');
+			document.getElementById('lcscId').placeholder = t(
+				'Enter LCSC part numbers, separated by commas or newlines. Export will be from EasyEDA system library.',
+			);
 			document.getElementById('exportButton').value = t('Export');
 			document.getElementById('messageBar').textContent = t('Please set export parameters');
 
-			document.getElementById('exportButton').onclick = async function () {
+			/**
+			 * 解析旧版页面中的 C 编号，匹配系统库器件并保存库文件，显示未匹配结果。
+			 */
+			const exportLegacyPartNumbers = async function () {
 				document.getElementById('exportButton').disabled = true;
 				document.getElementById('lcscId').readonly = true;
 				document.getElementById('messageBar').innerHTML = t('Start exporting');
 
-				// 获取编辑器版本并确定文件格式
-				const editorVersion = await eda.sys_Environment.getEditorCurrentVersion();
-				console.log('Editor version:', editorVersion);
-
-				// 版本比较：3.0.0.0以上使用elibz2，否则使用elibz
-				const versionParts = editorVersion.split('.').map(Number);
-				const isVersion3OrAbove = versionParts[0] >= 3;
-				const fileFormat = isVersion3OrAbove ? '.elibz2' : '.elibz';
-				const fileExtension = isVersion3OrAbove ? '.elibz2' : '.elibz';
+				const fileFormat = await legacyFileFormat('elibz');
 
 				const systemLibraryUuid = await eda.lib_LibrariesList.getSystemLibraryUuid();
 				const lcscIdString = await document.getElementById('lcscId').value;
@@ -79,12 +53,10 @@
 					document.getElementById('lcscId').readonly = false;
 					return;
 				}
-
 				/**
-				 * 解析多行 C 编号并去重
-				 *
-				 * @param str - 多行 C 编号
-				 * @returns C 编号数组
+				 * 将多行合法 C 编号去重；忽略空行与格式不合法的行。
+				 * @param {string} str - 以换行分隔的编号文本。
+				 * @returns {string[]} 保持首现顺序的合法编号。
 				 */
 				function multiLineStrToArray(str) {
 					// 按行拆分字符串
@@ -106,8 +78,11 @@
 				const deviceUuids = [];
 				const unmatchedLcscIdList = [];
 				for (const lcscId of lcscIdList) {
-					document.getElementById('messageBar').innerHTML =
-						t('Querying devices (${1}/${2})', deviceUuids.length + unmatchedLcscIdList.length + 1, lcscIdList.length);
+					document.getElementById('messageBar').innerHTML = t(
+						'Querying devices (${1}/${2})',
+						deviceUuids.length + unmatchedLcscIdList.length + 1,
+						lcscIdList.length,
+					);
 					const searchResult = await eda.lib_Device.search(lcscId, systemLibraryUuid, undefined, 2, 15, 1);
 					let isSearched = false;
 					for (const resultLine of searchResult) {
@@ -135,7 +110,12 @@
 						document.getElementById('messageBar').innerHTML = t('Export completed, but with errors');
 						eda.sys_ToastMessage.showMessage(t('Export completed, but ${1} devices unmatched', unmatchedLcscIdList.length), 1);
 						eda.sys_MessageBox.showInformationMessage(
-							t('Export completed, exported ${1} devices, ${2} part numbers not matched:\n${3}', deviceUuids.length, unmatchedLcscIdList.length, unmatchedLcscIdList.join(', ')),
+							t(
+								'Export completed, exported ${1} devices, ${2} part numbers not matched:\n${3}',
+								deviceUuids.length,
+								unmatchedLcscIdList.length,
+								unmatchedLcscIdList.join(', '),
+							),
 							t('Export result'),
 						);
 					}
@@ -148,6 +128,7 @@
 				document.getElementById('exportButton').disabled = false;
 				document.getElementById('lcscId').readonly = false;
 			};
+			document.getElementById('exportButton').onclick = exportLegacyPartNumbers;
 		</script>
 	</body>
 </html>

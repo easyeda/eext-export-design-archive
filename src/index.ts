@@ -34,16 +34,18 @@ export function activate(status?: TActivateStatus, arg?: string): void {}
  * 导出工程压缩包
  */
 export async function exportProjectArchive(): Promise<void> {
-	eda.sys_IFrame.openIFrame('/iframe/export-project-archive.html', 350, 180);
+	eda.sys_IFrame.openIFrame('/iframe/export-project-archive.html', 560, 280);
 }
 
 /**
  * 导出器件压缩包
  */
 export async function exportDeviceArchive(): Promise<void> {
-	const v3 = (await getEditorMajorVersion()) >= 3;
-	if (v3) {
-		eda.sys_IFrame.openIFrame('/iframe/export-device-archive-v3.html', 350, 460);
+	const major = await getEditorMajorVersion();
+	if (major >= 4) {
+		eda.sys_IFrame.openIFrame('/iframe/export-device-archive-v4.html', 520, 560);
+	} else if (major === 3) {
+		eda.sys_IFrame.openIFrame('/iframe/export-device-archive-v3.html', 520, 560);
 	} else {
 		eda.sys_IFrame.openIFrame('/iframe/export-device-archive-v2.html', 350, 280);
 	}
@@ -52,7 +54,7 @@ export async function exportDeviceArchive(): Promise<void> {
  * 导出封装压缩包
  */
 export async function exportFootprintArchive(): Promise<void> {
-	eda.sys_IFrame.openIFrame('/iframe/export-footprint-archive.html', 350, 300);
+	eda.sys_IFrame.openIFrame('/iframe/export-footprint-archive.html', 460, 330);
 }
 
 /**
@@ -61,7 +63,7 @@ export async function exportFootprintArchive(): Promise<void> {
 export async function exportDeviceArchiveWithLcscId(): Promise<void> {
 	const major = await getEditorMajorVersion();
 	if (major >= 4) {
-		await eda.sys_IFrame.openIFrame('/iframe/export-device-archive-with-lcsc-id-v4.html', 600, 460);
+		await eda.sys_IFrame.openIFrame('/iframe/export-device-archive-with-lcsc-id-v4.html', 680, 550);
 	} else {
 		await eda.sys_IFrame.openIFrame('/iframe/export-device-archive-with-lcsc-id.html', 350, 170);
 	}
@@ -71,7 +73,7 @@ export async function exportDeviceArchiveWithLcscId(): Promise<void> {
  * 导出器件清单
  */
 export async function exportDeviceList(): Promise<void> {
-	await eda.sys_IFrame.openIFrame('/iframe/export-device-list.html', 850, 620);
+	await eda.sys_IFrame.openIFrame('/iframe/export-device-list.html', 850, 640);
 }
 
 /**

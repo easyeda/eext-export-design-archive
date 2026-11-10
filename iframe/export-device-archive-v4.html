@@ -1,0 +1,1290 @@
+<!--
+ @module export-device-archive-v4-page
+ @description EDA V4 独立器件导出页，按库、分类和分页范围逐器件打包或合并为一个 elibz2 文件。
+-->
+<!doctype html>
+<html lang="zh-Hans">
+	<head>
+		<title>导出器件压缩包</title>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<style>
+			/*
+ * @module export-device-archive-v4-styles
+ * @description 控制本版本导出页的分组表单、按钮、进度与状态布局。
+ * @scope global — 仅影响当前 iframe 内的元素。
+ */
+			* {
+				box-sizing: border-box;
+			}
+			html {
+				min-height: 100%;
+			}
+			body {
+				margin: 0;
+				padding: 16px;
+				color: #303846;
+				background: #fafbfc;
+				font:
+					12px/1.5 'Microsoft YaHei',
+					Arial,
+					sans-serif;
+				user-select: none;
+			}
+			.export-form {
+				display: flex;
+				flex-direction: column;
+				gap: 12px;
+			}
+			.form-section {
+				margin: 0;
+				padding: 12px;
+				border: 1px solid #e9edf2;
+				border-radius: 4px;
+				background: #fff;
+			}
+			.section-title {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				margin: 0 0 10px;
+				font-size: 12px;
+				font-weight: 700;
+			}
+			.section-title::before {
+				content: '';
+				width: 3px;
+				height: 16px;
+				border-radius: 2px;
+				background: #1890ff;
+			}
+			.row {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				min-height: 28px;
+				margin: 0 0 8px;
+			}
+			.row:last-child {
+				margin-bottom: 0;
+			}
+			.lbl {
+				flex: 0 0 122px;
+			}
+			select,
+			input[type='number'] {
+				min-width: 0;
+				height: 28px;
+				border: 1px solid #d9dfe7;
+				border-radius: 2px;
+				padding: 0 8px;
+				color: #303846;
+				background: #fff;
+				font: inherit;
+			}
+			select {
+				flex: 1;
+				width: 100%;
+			}
+			input[type='number'] {
+				width: 104px;
+			}
+			select:focus-visible,
+			input:focus-visible,
+			button:focus-visible {
+				outline: 2px solid #91caff;
+				outline-offset: 2px;
+			}
+			select:disabled,
+			input:disabled {
+				color: #8c96a5;
+				background: #f5f7fa;
+				cursor: not-allowed;
+			}
+			.row-cb {
+				cursor: pointer;
+			}
+			.row-cb input {
+				flex: 0 0 16px;
+				width: 16px;
+				height: 16px;
+				margin: 0;
+				accent-color: #1890ff;
+			}
+			.option-note {
+				color: #8c96a5;
+				line-height: 18px;
+			}
+			.muted {
+				opacity: 0.5;
+			}
+			.btns {
+				display: flex;
+				justify-content: flex-end;
+				gap: 10px;
+			}
+			.btn {
+				min-width: 96px;
+				height: 32px;
+				border: 1px solid #d9dfe7;
+				border-radius: 2px;
+				padding: 0 16px;
+				background: #fff;
+				color: #303846;
+				font: inherit;
+				cursor: pointer;
+			}
+			.btn:hover {
+				border-color: #40a9ff;
+				color: #1890ff;
+			}
+			.btn-go {
+				border-color: #1890ff;
+				background: #1890ff;
+				color: #fff;
+			}
+			.btn-go:hover {
+				border-color: #40a9ff;
+				background: #40a9ff;
+				color: #fff;
+			}
+			.btn:disabled {
+				border-color: #d9dfe7;
+				color: #8c96a5;
+				background: #f0f2f5;
+				cursor: not-allowed;
+			}
+			.prog-box {
+				display: none;
+				padding: 10px 0;
+			}
+			.prog-box.on {
+				display: block;
+			}
+			.prog-stats {
+				display: flex;
+				justify-content: space-between;
+				flex-wrap: wrap;
+				gap: 4px 10px;
+				margin-bottom: 6px;
+				color: #677386;
+			}
+			.prog-wrap {
+				position: relative;
+				height: 18px;
+				border: 1px solid #d9dfe7;
+				border-radius: 2px;
+				overflow: hidden;
+			}
+			.prog-bar {
+				appearance: none;
+				position: absolute;
+				inset: 0;
+				width: 100%;
+				height: 100%;
+				border: 0;
+				background: transparent;
+			}
+			.prog-bar::-webkit-progress-bar {
+				background: #edf4fc;
+			}
+			.prog-bar::-webkit-progress-value {
+				background: #1890ff;
+			}
+			.prog-bar:indeterminate {
+				background: linear-gradient(to right, transparent 35%, #1890ff 35%, #1890ff 65%, transparent 65%);
+				background-size: 300% 100%;
+				animation: progress-slide 1.5s linear infinite;
+			}
+			.prog-label {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				pointer-events: none;
+			}
+			.status {
+				display: flex;
+				align-items: flex-start;
+				gap: 6px;
+				color: #677386;
+				overflow-wrap: anywhere;
+				user-select: text;
+			}
+			.status:has(#stMsg:empty) {
+				display: none;
+			}
+			.spin {
+				display: none;
+				flex: 0 0 12px;
+				height: 12px;
+				margin-top: 3px;
+				border: 2px solid #d9dfe7;
+				border-top-color: #1890ff;
+				border-radius: 50%;
+				animation: rotate 0.8s linear infinite;
+			}
+			.spin.on {
+				display: inline-block;
+			}
+			@keyframes rotate {
+				to {
+					transform: rotate(360deg);
+				}
+			}
+			@keyframes progress-slide {
+				from {
+					background-position: 100% 0;
+				}
+				to {
+					background-position: 0 0;
+				}
+			}
+			@media (max-width: 420px) {
+				body {
+					padding: 10px;
+				}
+				.lbl {
+					flex-basis: 112px;
+				}
+				.option-note {
+					flex: 1;
+				}
+			}
+			@media (prefers-color-scheme: dark) {
+				body {
+					background: #303030;
+					color: #e5e5e5;
+				}
+				.form-section {
+					background: #383838;
+					border-color: #4d4d4d;
+				}
+				select,
+				input[type='number'],
+				.btn {
+					background: #404040;
+					color: #e5e5e5;
+					border-color: #606060;
+				}
+				select:disabled,
+				input:disabled,
+				.btn:disabled {
+					background: #333;
+					color: #8d8d8d;
+				}
+				.btn-go {
+					background: #1890ff;
+					border-color: #1890ff;
+					color: #fff;
+				}
+				.option-note,
+				.status,
+				.prog-stats {
+					color: #a0a8b5;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main class="export-form">
+			<section class="form-section" aria-labelledby="rangeTitle">
+				<h2 class="section-title" id="rangeTitle">导出范围</h2>
+				<div class="row">
+					<label class="lbl" id="libraryLabel" for="libSel"></label
+					><select id="libSel">
+						<option value="">---</option>
+					</select>
+				</div>
+				<div class="row">
+					<label class="lbl" id="priLabel" for="priSel"></label
+					><select id="priSel">
+						<option value="">全部</option>
+					</select>
+				</div>
+				<div class="row">
+					<label class="lbl" id="secLabel" for="secSel"></label
+					><select id="secSel">
+						<option value="">全部</option>
+					</select>
+				</div>
+			</section>
+			<section class="form-section" aria-labelledby="settingsTitle">
+				<h2 class="section-title" id="settingsTitle">导出设置</h2>
+				<div class="row">
+					<label class="lbl" id="itemsLabel" for="itemsVal"></label><input type="number" id="itemsVal" value="2000" min="1" max="2000" />
+				</div>
+			</section>
+			<section class="form-section" aria-labelledby="outputTitle">
+				<h2 class="section-title" id="outputTitle">输出选项</h2>
+				<label class="row row-cb"
+					><span class="lbl" id="allLabel"></span><input type="checkbox" id="allCb" /><span class="option-note" id="allNote"></span
+				></label>
+				<div class="row" id="pageRow">
+					<label class="lbl" id="pageLabel" for="pageVal"></label><input type="number" id="pageVal" value="1" min="1" />
+				</div>
+				<label class="row row-cb"
+					><span class="lbl" id="folderLabel"></span><input type="checkbox" id="folderCb" /><span class="option-note" id="folderNote"></span
+				></label>
+				<label class="row row-cb"
+					><span class="lbl" id="mergeLabel"></span><input type="checkbox" id="mergeCb" /><span class="option-note" id="mergeNote"></span
+				></label>
+			</section>
+			<div class="prog-box" id="pBox" aria-live="polite">
+				<div class="prog-stats"><span id="pPg"></span><span id="pDev"></span><span id="pFile"></span></div>
+				<div class="prog-wrap">
+					<progress class="prog-bar" id="pBar" max="100" value="0" aria-label="导出进度"></progress>
+					<div class="prog-label" id="pLabel"></div>
+				</div>
+			</div>
+			<div class="btns">
+				<button class="btn" id="cancelBtn" type="button">取消</button><button class="btn btn-go" id="goBtn" type="button"></button>
+			</div>
+			<div class="status" role="status" aria-live="polite"><span class="spin" id="spin"></span><span id="stMsg"></span></div>
+		</main>
+
+		<script src="/iframe/jszip.min.js"></script>
+		<script>
+			'use strict';
+
+			// 页面中的器件数据、输入控件和翻译
+
+			var E = typeof eda !== 'undefined' ? eda : window.parent && window.parent.eda;
+
+			var libSel = $('libSel'),
+				priSel = $('priSel'),
+				secSel = $('secSel');
+
+			var itemsVal = $('itemsVal'),
+				allCb = $('allCb'),
+				folderCb = $('folderCb');
+
+			var mergeCb = $('mergeCb');
+
+			var pageVal = $('pageVal'),
+				pageRow = $('pageRow'),
+				goBtn = $('goBtn');
+
+			var stMsg = $('stMsg'),
+				spin = $('spin');
+
+			var pBox = $('pBox'),
+				pBar = $('pBar'),
+				pLabel = $('pLabel');
+
+			var pPg = $('pPg'),
+				pDev = $('pDev'),
+				pFile = $('pFile');
+
+			// Cached classification tree for current library
+			var classTree = [];
+
+			// Whether we need to reload classifications when library changes
+			var classLoadedForUuid = '';
+
+			// 用户操作：读取、筛选与导出
+
+			/**
+			 * 调用宿主国际化接口翻译文案，兼容现有位置参数调用。
+			 * @param {string} tag - 翻译键；后续 arguments 为位置参数。
+			 * @returns {string} 翻译文案或原始键。
+			 */
+			function t(tag) {
+				if (E && E.sys_I18n) {
+					var a = [tag, undefined, undefined];
+					for (var i = 1; i < arguments.length; i++) a.push(arguments[i]);
+					return E.sys_I18n.text.apply(E.sys_I18n, a);
+				}
+				return tag;
+			}
+
+			/**
+			 * 通过宿主消息服务显示导出提示。
+			 * @param {string} msg - 提示内容。
+			 * @param {string} type - 提示类型，缺省为 info。
+			 * @param {number} duration - 显示秒数，缺省为二秒。
+			 */
+			function toast(msg, type, duration) {
+				if (E && E.sys_Message) {
+					E.sys_Message.showToastMessage(msg, type || 'info', duration || 2);
+				}
+			}
+
+			/**
+			 * 按 ID 获取器件导出页面的控件。
+			 * @param {string} id - 元素 ID。
+			 * @returns {HTMLElement} 对应元素；不存在时为 null。
+			 */
+			function $(id) {
+				return document.getElementById(id);
+			}
+
+			/**
+			 * 更新器件导出状态栏的纯文本消息。
+			 * @param {string} s - 要显示的状态。
+			 */
+			function setMsg(s) {
+				stMsg.textContent = s;
+			}
+
+			/**
+			 * 切换导出忙碌状态，锁定表单并显示进度和等待图标。
+			 * @param {boolean} on - 是否正在导出。
+			 */
+			function exporting(on) {
+				goBtn.disabled = on;
+				$('cancelBtn').disabled = on;
+				libSel.disabled = on;
+				priSel.disabled = on;
+				secSel.disabled = on;
+				itemsVal.disabled = on;
+				allCb.disabled = on;
+				folderCb.disabled = on || mergeCb.checked;
+				mergeCb.disabled = on;
+				pageVal.disabled = on || allCb.checked;
+				pBox.classList.toggle('on', on);
+				spin.classList.toggle('on', on);
+				if (on) {
+					pBar.classList.remove('indet');
+					pBar.value = 0;
+				}
+			}
+
+			/**
+			 * 显示页码、器件计数和文件数，并按已知总数切换确定或等待进度。
+			 * @param {number} pg - 当前页码。
+			 * @param {number} curDev - 已处理器件数量。
+			 * @param {number} totalDev - 总器件数，零表示未知。
+			 * @param {number} files - 已生成文件数。
+			 * @param {string} label - 可选的进度标签。
+			 */
+			function updProg(pg, curDev, totalDev, files, label) {
+				pPg.innerHTML = t('正在导出第 ${1} 页', pg).replace('${1}', '<b>' + pg + '</b>');
+				pDev.innerHTML = t('正在导出 ${1} 个器件').replace('${1}', '<b>' + curDev + '/' + totalDev + '</b>');
+				pFile.innerHTML = t('导出') + ': <b>' + files + '</b>';
+				if (totalDev > 0) {
+					pBar.classList.remove('indet');
+					pBar.value = Math.round((curDev / totalDev) * 100);
+					pLabel.textContent = label || Math.round((curDev / totalDev) * 100) + '%';
+				} else {
+					pBar.classList.add('indet');
+					pBar.removeAttribute('value');
+					pLabel.textContent = label || t('正在导出第 ${1} 页', pg).replace('${1}', pg);
+				}
+			}
+
+			/**
+			 * 合并模式下禁用按分类创建文件夹的选项。
+			 */
+			const updateArchiveFolderOption = function () {
+				folderCb.disabled = mergeCb.checked;
+			};
+
+			// ========== Lock helpers ==========
+			/**
+			 * 选择全量导出时清空并禁用分类筛选。
+			 */
+			function lockClassifications() {
+				priSel.value = '';
+				secSel.value = '';
+				priSel.disabled = true;
+				secSel.disabled = true;
+				secSel.innerHTML = '<option value="">全部</option>';
+			}
+
+			/**
+			 * 恢复一级分类选择，并按一级分类是否为空决定二级分类可用性。
+			 */
+			function unlockClassifications() {
+				priSel.disabled = false;
+				if (priSel.value === '') {
+					secSel.disabled = true;
+				} else {
+					secSel.disabled = false;
+				}
+			}
+
+			/**
+			 * 将当前分类选择转换为分类索引对象。
+			 * @returns {object} 分类索引，未选一级分类时返回 undefined。
+			 */
+			function getClassificationFilter() {
+				var pri = priSel.value;
+				var sec = secSel.value;
+				if (!pri) return undefined; // 全部
+				return {
+					libraryType: '3',
+					libraryUuid: libSel.value,
+					primaryClassificationUuid: pri,
+					secondaryClassificationUuid: sec || undefined,
+				};
+			}
+
+			/**
+			 * 按器件分类与缓存分类树构建 ZIP 内目录路径。
+			 * @param {object} device - 含分类索引或旧版分类数组的器件。
+			 * @returns {string} 目录路径，以斜杠结尾；未启用分类时为空。
+			 */
+			function getClassificationPath(device) {
+				if (!folderCb.checked) return '';
+				var cls = device.classification;
+				if (!cls) return '';
+				var priName = '',
+					secName = '';
+
+				const pc = classTree.find(
+					/**
+					 * 定位器件所属的一级分类。
+					 * @param {object} entry - 分类树中的一级分类。
+					 * @returns {boolean} 分类 UUID 是否匹配。
+					 */
+					function (entry) {
+						return entry.uuid === (cls.primaryClassificationUuid || (Array.isArray(cls) ? cls[0] : ''));
+					},
+				);
+				if (pc) {
+					priName = pc.name;
+					const child = (pc.children || []).find(
+						/**
+						 * 定位器件所属的二级分类。
+						 * @param {object} entry - 一级分类下的子分类。
+						 * @returns {boolean} 分类 UUID 是否匹配。
+						 */
+						function (entry) {
+							return entry.uuid === cls.secondaryClassificationUuid;
+						},
+					);
+					secName = child ? child.name : '';
+				}
+
+				var path = '';
+				if (priName) {
+					path += priName + '/';
+				}
+				if (secName) {
+					path += secName + '/';
+				}
+				return path;
+			}
+
+			// Cascading: primary → secondary
+			/**
+			 * 一级分类改变后重建二级分类选项，没有一级分类时禁用二级选择。
+			 */
+			const updateSecondaryClassifications = function () {
+				var pri = priSel.value;
+				secSel.innerHTML = '<option value="">全部</option>';
+				if (!pri) {
+					secSel.value = '';
+					secSel.disabled = true;
+					return;
+				}
+				secSel.disabled = false;
+				for (var i = 0; i < classTree.length; i++) {
+					if (classTree[i].uuid === pri && classTree[i].children) {
+						for (var j = 0; j < classTree[i].children.length; j++) {
+							var o = document.createElement('option');
+							o.value = classTree[i].children[j].uuid;
+							o.textContent = classTree[i].children[j].name;
+							secSel.appendChild(o);
+						}
+						break;
+					}
+				}
+			};
+
+			// 导出全部器件 → lock classifications
+			/**
+			 * 切换全量导出，调整页码输入和分类筛选的可用状态。
+			 */
+			const updateArchiveRange = function () {
+				var checked = allCb.checked;
+				pageVal.disabled = checked;
+				pageRow.classList.toggle('muted', checked);
+				if (checked) {
+					lockClassifications();
+				} else {
+					unlockClassifications();
+				}
+			};
+
+			// ========== Load libraries ==========
+			/**
+			 * 读取全部库信息后，每批最多插入五十个选项，并在批次间让出线程。
+			 */
+			async function loadLibs() {
+				libSel.disabled = true;
+				var placeholder = libSel.options[0];
+				placeholder.textContent = t('正在加载库列表');
+				try {
+					var libs = [];
+					var p = await E.lib_LibrariesList.getPersonalLibraryUuid();
+					if (p && p.uuid) {
+						p = p.uuid;
+						libs.push({ n: t('个人'), u: p });
+					}
+					var prj = await E.lib_LibrariesList.getProjectLibraryUuid();
+					if (prj) libs.push({ n: t('工程'), u: prj });
+					var fav = await E.lib_LibrariesList.getFavoriteLibraryUuid();
+					if (fav) libs.push({ n: t('收藏'), u: fav });
+					var all = await E.lib_LibrariesList.getAllLibrariesList();
+					if (all) for (var i = 0; i < all.length; i++) libs.push({ n: all[i].name, u: all[i].uuid });
+					// Render at most 50 options per task; allow input and painting between batches.
+					for (var j = 0; j < libs.length; ) {
+						await new Promise(
+							/**
+							 * 安排下一批库选项在下一个任务中渲染。
+							 * @param {Function} resolve - 继续渲染的成功回调。
+							 */
+							function (resolve) {
+								setTimeout(resolve, 0);
+							},
+						);
+						var fragment = document.createDocumentFragment();
+						var end = Math.min(j + 50, libs.length);
+						for (; j < end; j++) {
+							var o = document.createElement('option');
+							o.textContent = libs[j].n;
+							o.value = libs[j].u;
+							fragment.appendChild(o);
+						}
+						libSel.appendChild(fragment);
+						placeholder.textContent = t('正在加载库列表') + ' ' + j + '/' + libs.length;
+					}
+				} catch (e) {
+					console.error('加载库列表失败:', e);
+				} finally {
+					placeholder.textContent = '---';
+					libSel.disabled = false;
+				}
+			}
+
+			// ========== Load classifications for selected library ==========
+			/**
+			 * 读取所选库分类树，过滤 ALL 占位项并更新分类控件。
+			 */
+			async function loadClassifications() {
+				var libUuid = libSel.value;
+				if (!libUuid || libUuid === classLoadedForUuid) return;
+				classLoadedForUuid = '';
+				priSel.innerHTML = '<option value="">全部</option>';
+				secSel.innerHTML = '<option value="">全部</option>';
+				priSel.disabled = true;
+				secSel.disabled = true;
+				try {
+					classTree = await E.lib_Classification.getAllClassificationTree(libUuid, '3');
+					for (var i = 0; i < classTree.length; i++) {
+						// Skip placeholder "ALL" entries from API
+						var name = classTree[i].name;
+						if (!name || name.toUpperCase() === 'ALL') continue;
+						var o = document.createElement('option');
+						o.value = classTree[i].uuid;
+						o.textContent = name;
+						priSel.appendChild(o);
+					}
+					classLoadedForUuid = libUuid;
+					if (!allCb.checked) {
+						priSel.disabled = false;
+					}
+				} catch (e) {
+					console.error('加载分类失败:', e);
+				}
+			}
+
+			// Reload classifications when library changes
+			/**
+			 * 库发生变化时清空分类缓存和二级选择，重新读取分类树。
+			 */
+			const changeArchiveLibrary = function () {
+				classLoadedForUuid = '';
+				secSel.value = '';
+				secSel.disabled = true;
+				secSel.innerHTML = '<option value="">全部</option>';
+				loadClassifications();
+			};
+
+			// ========== Core export ==========
+			/**
+			 * 校验导出参数、准备分类信息并启动独立导出任务。
+			 */
+			const exportDeviceArchive = async function () {
+				const libUuid = libSel.value,
+					all = allCb.checked,
+					pgNum = Number(pageVal.value);
+				let perPage = Number(itemsVal.value);
+				if (!libUuid) {
+					toast(t('未选择导出的库'), 'error');
+					return;
+				}
+				if (!perPage || perPage < 1 || (!all && pgNum < 1)) {
+					toast(t('导出器件数或页数不能为零'), 'error');
+					return;
+				}
+				if (perPage > 2000) {
+					perPage = 2000;
+					itemsVal.value = 2000;
+				}
+				await loadClassifications();
+				const job = new DeviceArchiveJob({
+					libUuid,
+					all,
+					pgNum,
+					perPage,
+					merge: mergeCb.checked,
+					priFilter: priSel.value,
+					secFilter: secSel.value,
+				});
+				await job.run();
+			};
+
+			// 逐页读取器件并保存压缩包
+
+			class DeviceArchiveJob {
+				/**
+				 * 保存本次导出参数与独立计数，避免跨任务共享结果。
+				 * @param {object} settings - 本次库、分类、分页及合并选项。
+				 */
+				constructor(settings) {
+					Object.assign(this, settings);
+					this.mergedDevices = [];
+					this.totalDevs = 0;
+					this.totalFiles = 0;
+					this.page = settings.all ? 0 : settings.pgNum;
+				}
+				/**
+				 * 按所选一级和二级分类匹配器件；未选一级分类时接受全部。
+				 * @param {object} dev - 待导出的器件记录。
+				 * @returns {boolean} 器件是否属于所选分类。
+				 */
+				matchesFilter(dev) {
+					if (!this.priFilter) return true;
+					const cls = dev.classification;
+					if (!cls) return false;
+					const primary = cls.primaryClassificationUuid || (Array.isArray(cls) ? cls[0] : '');
+					if (primary !== this.priFilter) return false;
+					if (!this.secFilter) return true;
+					return (cls.secondaryClassificationUuid || (Array.isArray(cls) ? cls[1] : '')) === this.secFilter;
+				}
+				/**
+				 * 使用 V4 页面的 elibz2 库格式，并在离线客户端打开库面板。
+				 */
+				async prepare() {
+					this.editorMajorVersion = 4;
+					this.fmt = 'elibz2';
+					this.ext = '.' + this.fmt;
+					try {
+						if (
+							typeof E.sys_Environment.isClient === 'function' &&
+							E.sys_Environment.isClient() &&
+							typeof E.sys_Environment.isOfflineMode === 'function' &&
+							E.sys_Environment.isOfflineMode()
+						)
+							E.sys_PanelControl.openBottomPanel('library');
+					} catch (error) {
+						console.warn('无法打开离线库面板，继续尝试导出:', error);
+					}
+				}
+				/**
+				 * 读取单个器件加入 ZIP；读取失败记录错误并保留既有跳过行为。
+				 * @param {object} zip - 当前页的 JSZip 实例。
+				 * @param {object} dev - 包含 UUID 与所属库的器件。
+				 * @param {number} index - 器件在当前页的零基下标。
+				 */
+				async addDevice(zip, dev, index) {
+					let file;
+					try {
+						file = await E.sys_FileManager.getDeviceFileByDeviceUuid(dev.uuid, dev.libraryUuid || this.libUuid, this.fmt);
+					} catch (error) {
+						console.error('获取器件文件失败:', dev.uuid, dev.name, error);
+						return;
+					}
+					if (!file) return;
+					const name = (dev.name || dev.uuid.slice(0, 8)).replace(/[\\/:*?"<>|]/g, '_');
+					zip.file(getClassificationPath(dev) + (index + 1) + '_' + name + this.ext, file);
+					this.totalDevs++;
+				}
+				/**
+				 * 按模式收集待合并器件或保存当前页的 ZIP。
+				 * @param {object[]} devices - 已经过分类筛选的当前页器件。
+				 */
+				async exportPage(devices) {
+					if (this.merge) {
+						this.mergedDevices.push(...devices);
+						setMsg(t('已收集 ${1} 个器件，继续读取').replace('${1}', this.mergedDevices.length));
+						return;
+					}
+					const zip = new JSZip();
+					for (let i = 0; i < devices.length; i++) {
+						updProg(
+							this.page,
+							i + 1,
+							devices.length,
+							this.totalFiles,
+							t('正在导出第 ${1} 页', this.page).replace('${1}', this.page) + ' (' + (i + 1) + '/' + devices.length + ')',
+						);
+						await this.addDevice(zip, devices[i], i);
+						if (i % 10 === 0) await archiveDelay(10);
+					}
+					const blob = await zip.generateAsync({ type: 'blob' });
+					const name = 'devices_' + (this.libUuid || 'sys').slice(0, 8) + '_' + this.perPage + '_' + this.page + '.zip';
+					await E.sys_FileSystem.saveFile(new File([blob], name));
+					this.totalFiles++;
+					updProg(this.page, devices.length, devices.length, this.totalFiles, '100%');
+				}
+				/**
+				 * 按每次 100 个调用 V4 器件搜索，汇总当前导出页的范围；导出页大小不直接传给 SDK。
+				 * 起始页按用户设置的每次导出数量计算，跨搜索页时只保留落在该范围内的器件。
+				 * @returns {Promise<object[]>} 当前导出页的器件，库末尾可以少于指定数量。
+				 */
+				async readDevicePage() {
+					const searchSize = 100;
+					let offset = (this.page - 1) * this.perPage;
+					const end = offset + this.perPage;
+					const devices = [];
+					while (offset < end) {
+						const searchPage = Math.floor(offset / searchSize) + 1;
+						const batch = await E.lib_Device.search('', this.libUuid, undefined, 2, searchSize, searchPage);
+						const first = offset % searchSize;
+						const count = Math.min(searchSize - first, end - offset);
+						devices.push(...batch.slice(first, first + count));
+						if (batch.length < searchSize) break;
+						offset += count;
+					}
+					return devices;
+				}
+				/**
+				 * 从指定页或第一页枚举器件，阻止重复页并处理每页匹配项。
+				 */
+				async collectPages() {
+					const seen = new Set();
+					for (this.page = this.all ? 1 : this.pgNum; ; this.page++) {
+						setMsg(t('正在获取器件列表'));
+						updProg(this.page, 0, 0, this.totalFiles);
+						if (this.all) await archiveDelay(30);
+						const devices = await this.readDevicePage();
+						if (!devices || !devices.length) break;
+						const signature = devices.map(deviceArchiveId).join('|');
+						if (seen.has(signature)) throw new Error(t('器件列表分页重复，导出已停止'));
+						seen.add(signature);
+						const filtered = devices.filter(this.matchesFilter.bind(this));
+						if (filtered.length) {
+							setMsg(t('正在导出第 ${1} 页', this.page));
+							await this.exportPage(filtered);
+						}
+						if (!this.all || devices.length < this.perPage) break;
+						await archiveDelay(50);
+					}
+				}
+				/**
+				 * 显示逐器件合并的计数和当前器件名称。
+				 * @param {number} done - 已完成数量。
+				 * @param {number} total - 本次总器件数。
+				 * @param {string} name - 当前器件名称。
+				 */
+				mergeProgress(done, total, name) {
+					setMsg(t('正在合并器件 ${1}/${2}：${3}', done, total, name));
+					updProg(this.page, done, total, 0, done + '/' + total);
+				}
+				/**
+				 * 显示无法估算百分比的合并打包等待状态。
+				 */
+				mergePacking() {
+					setMsg(t('正在生成合并库文件，请稍候'));
+					updProg(this.page, 0, 0, 0, t('正在生成合并库文件，请稍候'));
+				}
+				/**
+				 * 将收集的器件合并成一个库文件并调用宿主保存。
+				 */
+				async saveMerged() {
+					if (!this.merge || !this.mergedDevices.length) return;
+					this.mergePacking();
+					const merged = await mergedDeviceArchive.create(E, this.mergedDevices, this.libUuid, this.fmt, {
+						editorMajorVersion: this.editorMajorVersion,
+						onProgress: this.mergeProgress.bind(this),
+						onPacking: this.mergePacking.bind(this),
+					});
+					setMsg(t('正在保存合并库文件'));
+					await E.sys_FileSystem.saveFile(merged.file);
+					this.totalDevs = merged.count;
+					this.totalFiles = 1;
+					updProg(this.page, this.totalDevs, this.totalDevs, 1, '100%');
+				}
+				/**
+				 * 按用户选择的范围导出器件压缩包，完成时显示结果，失败时显示错误，并恢复导出表单。
+				 */
+				async run() {
+					exporting(true);
+					try {
+						await this.prepare();
+						await this.collectPages();
+						await this.saveMerged();
+						setMsg(t(this.totalDevs > 0 ? '导出已完成' : '没有器件可供导出'));
+						if (this.totalDevs > 0) toast(t('导出已完成'), 'success', 1);
+					} catch (error) {
+						console.error('导出异常:', error);
+						setMsg(t('导出失败：${1}').replace('${1}', String(error.message || error)));
+						toast(t('导出失败，请查看控制台'), 'error');
+					} finally {
+						exporting(false);
+					}
+				}
+			}
+			/**
+			 * 提取器件 UUID，用于识别重复的分页结果。
+			 * @param {object} device - 服务端返回的器件记录。
+			 * @returns {string} 器件唯一标识。
+			 */
+			function deviceArchiveId(device) {
+				return device.uuid;
+			}
+			/**
+			 * 等待指定毫秒数后继续导出，让页面可以处理点击和重绘。
+			 * @returns {Promise<void>} 等待结束时兑现的 Promise。
+			 * @param {number} milliseconds - 等待毫秒数。
+			 */
+			function archiveDelay(milliseconds) {
+				return new Promise(
+					/**
+					 * 注册导出延时的完成回调。
+					 * @param {Function} resolve - Promise 的成功回调。
+					 */
+					function (resolve) {
+						setTimeout(resolve, milliseconds);
+					},
+				);
+			}
+
+			// 合并器件库文件
+
+			('use strict');
+			{
+				class MergedLibraryContents {
+					/**
+					 * 创建合并库的索引、文档、资源集合及输出 ZIP。
+					 * @param {Function} Zip - JSZip 构造函数。
+					 * @param {number} editorMajorVersion - 当前编辑器版本首位，V3 按原生顺序先写符号再写封装。
+					 */
+					constructor(Zip, editorMajorVersion) {
+						this.editorMajorVersion = editorMajorVersion;
+						this.output = new Zip();
+						this.metadata = Object.create(null);
+						this.documents = new Map();
+						this.resources = new Map();
+					}
+					/**
+					 * 校验请求器件存在并合并库索引的各类记录。
+					 * @param {object} data - device2.json 解析结果。
+					 * @param {object} device - 本次请求的器件。
+					 */
+					mergeMetadata(data, device) {
+						if (!Object.prototype.hasOwnProperty.call(data.devices || {}, device.uuid)) throw new Error('器件文件不包含请求的器件');
+						for (const [section, entries] of Object.entries(data)) {
+							if (!entries || typeof entries !== 'object' || Array.isArray(entries))
+								throw new Error('无法合并的库索引字段：' + section);
+							this.metadata[section] ||= Object.create(null);
+							for (const [id, value] of Object.entries(entries)) this.mergeIndexEntry(section, id, value);
+						}
+					}
+					/**
+					 * 按分区和 UUID 合并索引，相同 UUID 的内容冲突时停止。
+					 * @param {string} section - 索引分区名称。
+					 * @param {string} id - 分区内对象 UUID。
+					 * @param {object} value - 完整索引记录。
+					 */
+					mergeIndexEntry(section, id, value) {
+						const entries = this.metadata[section];
+						if (Object.prototype.hasOwnProperty.call(entries, id) && JSON.stringify(entries[id]) !== JSON.stringify(value))
+							throw new Error('共享库数据存在冲突：' + id);
+						entries[id] = value;
+					}
+					/**
+					 * 读取库文档头，供合并时按文档类型和 UUID 分组；保留来源版本等原始字段。
+					 * @param {string} line - 含 DOCHEAD 与 JSON 内容的原始记录。
+					 * @returns {object} 文档类型、UUID 与来源编辑器版本。
+					 */
+					readDocumentHead(line) {
+						const delimiter = line.indexOf('||');
+						if (delimiter < 0) throw new Error('无法识别的库文档记录');
+						const record = JSON.parse(line.slice(0, delimiter));
+						if (record.type !== 'DOCHEAD') return undefined;
+						const head = JSON.parse(line.slice(delimiter + 2).replace(/\|\s*$/, ''));
+						if (!head.docType || !head.uuid) throw new Error('库文档缺少标识');
+						return head;
+					}
+					/**
+					 * 保留同一文档连续的两段 DOCHEAD 及其原始记录，不改写字段、分隔符或版本号。
+					 * @param {string} source - SDK 单器件文件中的完整 elibu 文本。
+					 */
+					mergeDocuments(source) {
+						let current,
+							content = '';
+						for (const rawLine of source.match(/[^\r\n]*(?:\r\n|\n|$)/g) || []) {
+							if (!rawLine) continue;
+							const line = rawLine.replace(/[\r\n]+$/, '');
+							const head = line.trim() ? this.readDocumentHead(line) : undefined;
+							if (head && (!current || current.docType !== head.docType || current.uuid !== head.uuid)) {
+								if (current) this.storeDocument(current, content);
+								current = head;
+								content = '';
+							}
+							if (!current && line.trim()) throw new Error('库文档缺少文档头');
+							if (current) content += rawLine;
+						}
+						if (current) this.storeDocument(current, content);
+					}
+					/**
+					 * 生成共享文档的比较文本，只排除导出时生成的文档头字段、换行和记录末尾分隔符差异。
+					 * 原始文档不作修改；图元、属性、来源编辑器版本等内容仍参与比较。
+					 * @param {string} source - 单个符号或封装的原始文档。
+					 * @returns {string} 用于判断共享文档内容是否相同的文本。
+					 */
+					getDocumentComparison(source) {
+						const records = [];
+						for (const line of source.split(/\r?\n/)) {
+							if (!line.trim()) continue;
+							const delimiter = line.indexOf('||');
+							const record = JSON.parse(line.slice(0, delimiter));
+							const body = JSON.parse(line.slice(delimiter + 2).replace(/\|\s*$/, ''));
+							if (record.type === 'DOCHEAD') {
+								delete body.client;
+								delete body.updateTime;
+								delete body.version;
+							}
+							records.push(JSON.stringify([record, body]));
+						}
+						return records.join('\n');
+					}
+					/**
+					 * 按类型与 UUID 去重完整文档；同一文档内容不一致时停止，避免静默丢掉符号或封装数据。
+					 * @param {object} head - 库文档头。
+					 * @param {string} source - 保留原始换行与记录分隔符的文档内容。
+					 */
+					storeDocument(head, source) {
+						const key = head.docType + ':' + head.uuid;
+						const prior = this.documents.get(key);
+						if (prior && prior.comparison !== this.getDocumentComparison(source)) throw new Error('共享库文档内容存在冲突：' + head.uuid);
+						if (!prior) this.documents.set(key, { docType: head.docType, source, comparison: this.getDocumentComparison(source) });
+					}
+					/**
+					 * 检查索引中的符号与封装都有文档内容，防止输出只有器件名称的空库。
+					 */
+					validateDocumentReferences() {
+						for (const [section, type] of [
+							['symbols', 'SYMBOL'],
+							['footprints', 'FOOTPRINT'],
+						]) {
+							for (const id of Object.keys(this.metadata[section] || {})) {
+								if (!this.documents.has(type + ':' + id)) throw new Error('库索引对应的文档缺失：' + type + ' ' + id);
+							}
+						}
+					}
+					/**
+					 * V3 先写全部符号再写全部封装；拼接下一文档前补齐上一文档末条记录的 | 分隔符。
+					 * 单文件末尾允许省略分隔符，合并后不再处于文件末尾的记录必须补齐，原始文档字段保持不变。
+					 * @returns {string} 可写入 elibu 的库文档文本。
+					 */
+					serializeDocuments() {
+						const groups = this.editorMajorVersion === 3 ? ['SYMBOL', 'FOOTPRINT', 'OTHER'] : ['ALL'];
+						let output = '';
+						for (const group of groups) {
+							for (const document of this.documents.values()) {
+								const type = ['SYMBOL', 'FOOTPRINT'].includes(document.docType) ? document.docType : 'OTHER';
+								if (group !== 'ALL' && group !== type) continue;
+								if (output) {
+									const trailingNewlines = output.match(/(?:\r?\n)+$/)?.[0] || '\n';
+									output = output.replace(/(?:\r?\n)+$/, '');
+									if (!output.endsWith('|')) output += '|';
+									output += trailingNewlines;
+								}
+								output += document.source;
+							}
+						}
+						return output;
+					}
+					/**
+					 * 读取附加二进制资源，同名且内容不同的资源不允许覆盖。
+					 * @param {string} name - 压缩包内资源路径。
+					 * @param {object} entry - 可异步读取的 JSZip 条目。
+					 */
+					async mergeResource(name, entry) {
+						const bytes = await entry.async('uint8array');
+						const prior = this.resources.get(name);
+						if (
+							prior &&
+							(prior.length !== bytes.length ||
+								prior.some(
+									/**
+									 * 比较同名资源对应下标的字节。
+									 * @param {number} value - 已有资源的字节值。
+									 * @param {number} index - 字节下标。
+									 * @returns {boolean} 字节是否不同。
+									 */
+									(value, index) => value !== bytes[index],
+								))
+						)
+							throw new Error('同名资源内容冲突：' + name);
+						if (!prior) this.resources.set(name, bytes);
+					}
+					/**
+					 * 校验并合并一个器件包中的索引、文档和附加资源。
+					 * @param {object} zip - 解压后的 JSZip 实例。
+					 * @param {object} device - 当前请求器件。
+					 */
+					async append(zip, device) {
+						const manifest = zip.file('device2.json');
+						if (!manifest) throw new Error('器件文件缺少 device2.json');
+						this.mergeMetadata(JSON.parse(await manifest.async('string')), device);
+						let hasSource = false;
+						for (const [name, entry] of Object.entries(zip.files)) {
+							if (entry.dir || name === 'device2.json') continue;
+							if (name.endsWith('.elibu')) {
+								hasSource = true;
+								this.mergeDocuments(await entry.async('string'));
+							} else await this.mergeResource(name, entry);
+						}
+						if (!hasSource) throw new Error('器件文件缺少 .elibu 库文档');
+					}
+					/**
+					 * 将合并后的文档、索引与资源压缩为一个 elibz2 文件。
+					 * @param {number} count - 已合并的唯一器件数量。
+					 * @returns {Promise<object>} 输出文件和唯一器件数。
+					 */
+					async pack(count) {
+						const name = 'ProLib_' + count + 'pcs_merged';
+						this.validateDocumentReferences();
+						this.output.file(name + '.elibu', this.serializeDocuments());
+						this.output.file('device2.json', JSON.stringify(this.metadata, null, 2));
+						for (const [path, bytes] of this.resources) this.output.file(path, bytes);
+						const bytes = await this.output.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+						return { file: new File([bytes], name + '.elibz2', { type: 'application/zip' }), count };
+					}
+				}
+				/**
+				 * 读取单器件文件，并在解压前归一化跨窗口的文件缓冲区。
+				 * @param {object} api - 宿主 SDK 对象。
+				 * @param {object} device - 含 UUID 与所属库的器件。
+				 * @param {string} libraryUuid - 未提供器件所属库时使用的目标库。
+				 * @param {Function} Zip - JSZip 构造函数。
+				 * @returns {Promise<object>} 解压后的 JSZip 实例。
+				 */
+				async function readDeviceArchive(api, device, libraryUuid, Zip) {
+					const file = await api.sys_FileManager.getDeviceFileByDeviceUuid(device.uuid, device.libraryUuid || libraryUuid, 'elibz2');
+					if (!file || !file.size) throw new Error('未返回有效的器件文件');
+					// SDK 文件可能来自宿主窗口；转换为 iframe 的 Uint8Array，避开跨窗口 instanceof 差异。
+					const input = typeof file.arrayBuffer === 'function' ? new Uint8Array(await file.arrayBuffer()) : file;
+					return Zip.loadAsync(input);
+				}
+				/**
+				 * V3 逐器件读取并按原生库结构合并；其他版本优先保留 SDK 批量导出的原文件。
+				 * @param {object} api - 宿主 SDK 对象。
+				 * @param {object[]} devices - 待合并器件列表。
+				 * @param {string} libraryUuid - 选中的库 UUID。
+				 * @param {string} format - SDK 导出格式。
+				 * @param {object} options - 编辑器版本首位、可选 JSZip 与进度、打包回调。
+				 * @returns {Promise<object>} 合并库文件和唯一器件数；任一器件读取失败则拒绝。
+				 */
+				async function create(api, devices, libraryUuid, format, options = {}) {
+					const unique = [
+						...new Map(
+							devices.map(
+								/**
+								 * 以 UUID 作为器件去重键，保留对应完整记录。
+								 * @param {object} device - 待合并的器件。
+								 * @returns {Array<unknown>} UUID 与器件组成的二元组。
+								 */
+								(device) => [device.uuid, device],
+							),
+						).values(),
+					];
+					const ids = unique.map(
+						/**
+						 * 提取待导出器件的 UUID。
+						 * @param {object} device - 去重后的器件。
+						 * @returns {string} 器件唯一标识。
+						 */
+						(device) => device.uuid,
+					);
+					if (
+						!ids.length ||
+						ids.some(
+							/**
+							 * 检查器件是否缺少有效 UUID。
+							 * @param {string} id - 待校验的 UUID。
+							 * @returns {boolean} UUID 是否为空。
+							 */
+							(id) => !id,
+						)
+					)
+						throw new Error('No valid devices to export');
+					if (options.editorMajorVersion !== 3) {
+						try {
+							const file = await api.sys_FileManager.getDeviceFileByDeviceUuid(ids, libraryUuid, format);
+							if (file && file.size) return { file, count: ids.length };
+						} catch (error) {
+							console.warn('批量导出不可用，沿用逐器件合并流程:', error);
+						}
+					}
+					if (format !== 'elibz2') throw new Error('合并回退仅支持 .elibz2 格式');
+					const Zip = options.JSZip || globalThis.JSZip;
+					if (!Zip) throw new Error('合并组件未加载，请重新打开导出窗口');
+					const contents = new MergedLibraryContents(Zip, options.editorMajorVersion);
+					for (let i = 0; i < unique.length; i++) {
+						const device = unique[i];
+						options.onProgress?.(i, unique.length, device.name || device.uuid);
+						try {
+							await contents.append(await readDeviceArchive(api, device, libraryUuid, Zip), device);
+						} catch (error) {
+							throw new Error('无法合并器件 ' + (device.name || device.uuid) + ' [' + device.uuid + ']：' + (error.message || error));
+						}
+						options.onProgress?.(i + 1, unique.length, device.name || device.uuid);
+					}
+					options.onPacking?.();
+					return contents.pack(ids.length);
+				}
+				if (typeof module !== 'undefined' && module.exports) module.exports = { create };
+				else globalThis.mergedDeviceArchive = { create };
+			}
+
+			/**
+			 * 用户点击取消时关闭当前导出窗口；导出期间按钮禁用，避免中途关闭正在保存的任务。
+			 * @returns {Promise<boolean>} 宿主是否成功关闭当前 iframe。
+			 */
+			async function closeDeviceArchivePage() {
+				return await E.sys_IFrame.closeIFrame();
+			}
+			/**
+			 * 页面加载后显示初始文案、绑定按钮操作并准备可选库。
+			 */
+			function initializeDeviceArchivePage() {
+				// i18n init
+				$('libraryLabel').textContent = t('导出库所属：');
+				$('priLabel').textContent = t('导出一级分类：');
+				$('secLabel').textContent = t('导出二级分类：');
+				$('itemsLabel').textContent = t('每次导出数量：');
+				$('allLabel').textContent = t('导出全部器件：');
+				$('pageLabel').textContent = t('起始页：');
+				$('folderLabel').textContent = t('按分类导出：');
+				$('mergeLabel').textContent = t('合并为一个库文件：');
+				$('rangeTitle').textContent = t('导出范围');
+				$('settingsTitle').textContent = t('导出设置');
+				$('outputTitle').textContent = t('输出选项');
+				$('allNote').textContent = t('勾选后将导出库内的全部器件');
+				$('folderNote').textContent = t('按分类分别生成文件');
+				$('mergeNote').textContent = t('将全部器件合并为一个 .elibz2 文件');
+				$('cancelBtn').textContent = t('取消');
+				$('cancelBtn').onclick = closeDeviceArchivePage;
+				mergeCb.onchange = updateArchiveFolderOption;
+				goBtn.textContent = t('导出');
+				priSel.onchange = updateSecondaryClassifications;
+				allCb.onclick = updateArchiveRange;
+				libSel.onchange = changeArchiveLibrary;
+				goBtn.onclick = exportDeviceArchive;
+				pageVal.disabled = allCb.checked;
+				pageRow.classList.toggle('muted', allCb.checked);
+				loadLibs();
+			}
+			initializeDeviceArchivePage();
+		</script>
+	</body>
+</html>

@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { filterIndices, selectedVisible } = require('../iframe/js/device-list-model');
+const { filterIndices, selectedVisible } = require('./page-source.cjs').loadLibrary('export-device-list.html', 'deviceListModel');
 const XLSX = require('../iframe/js/xlsx.full.min');
 const rows = [
 	['Resistor', 'C1', '0603', '10k'],
@@ -22,7 +22,7 @@ assert.deepEqual(selectedVisible([2, 0], new Set([1, 2])), [2]);
 		name: 'Test',
 		supplierId: 'C10',
 		classification: ['一级', '二级'],
-		otherProperty: { Custom: 'Value', Empty: '', Zero: 0 },
+		otherProperty: { Custom: 'Value', Empty: '', Zero: 0, 'Part Number': 'PART-LOCAL-1' },
 	};
 	const context = vm.createContext({
 		window: { location: { origin: 'https://example.test' } },
@@ -32,7 +32,7 @@ assert.deepEqual(selectedVisible([2, 0], new Set([1, 2])), [2]);
 		setTimeout,
 		console,
 	});
-	vm.runInContext(fs.readFileSync('iframe/js/device-list-source.js', 'utf8'), context);
+	vm.runInContext(require('./page-source.cjs').librarySource('export-device-list.html', 'deviceListSource'), context);
 	const source = context.deviceListSource.createSource({ lib_Device: { search: async () => [item] } });
 	const result = await source.load('project', () => {});
 	assert.equal(result.rows.length, 1);
@@ -40,6 +40,7 @@ assert.deepEqual(selectedVisible([2, 0], new Set([1, 2])), [2]);
 	assert.equal(result.rows[0][result.headers.indexOf('Zero')], '0');
 	assert.equal(result.rows[0][result.headers.indexOf('Primary Category')], '一级');
 	assert.equal(result.rows[0][result.headers.indexOf('Supplier Part')], 'C10');
+	assert.equal(result.rows[0][result.headers.indexOf('Part Number')], 'PART-LOCAL-1');
 	const headers = ['Device', 'Supplier Part', 'Footprint', 'Value'];
 	const chosen = selectedVisible([0, 2], new Set([1, 2]));
 	const book = XLSX.utils.book_new();

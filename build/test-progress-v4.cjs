@@ -1,8 +1,7 @@
 const assert = require('node:assert/strict'),
 	fs = require('fs'),
 	vm = require('vm');
-const html = fs.readFileSync('iframe/export-device-archive-with-lcsc-id-v4.html', 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0][1];
+const script = require('./page-source.cjs').pageWithoutLibrary('export-device-archive-with-lcsc-id-v4.html', 'lcscExportV4');
 function element() {
 	const attrs = {},
 		classes = new Set();

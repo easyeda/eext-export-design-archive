@@ -1,49 +1,134 @@
+<!--
+ @module export-project-archive-page
+ @description 选择工程所有者并批量导出对应的工程归档文件。
+-->
 <!doctype html>
 <html lang="zh-Hans">
 	<head>
-		<title></title>
+		<title>导出工程压缩包</title>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<script src="/iframe/js/legacy-common.js"></script>
 		<style>
+			/*
+ * @module project-archive-styles
+ * @description 仅调整工程导出窗口的说明、选择器和按钮布局，不影响其他导出页面。
+ * @scope global — 仅作用于当前工程导出 iframe，页面控件均使用 project-archive 类限定。
+ */
+			* {
+				box-sizing: border-box;
+			}
+			body.project-archive {
+				margin: 0;
+				padding: 20px 24px;
+				color: #172b46;
+				background: #fafbfc;
+				font:
+					12px/1.8 'Microsoft YaHei',
+					Arial,
+					sans-serif;
+			}
+			.project-archive .legacy-note {
+				margin: 0 0 18px;
+				color: #606c7e;
+				font-size: 12px;
+				line-height: 1.8;
+			}
+			.project-archive .project-selection {
+				display: flex;
+				align-items: center;
+				gap: 16px;
+				margin: 24px 0;
+			}
+			.project-archive .legacy-label {
+				flex: 0 0 auto;
+				font-size: 12px;
+			}
+			.project-archive .legacy-team {
+				flex: 1;
+				width: 100%;
+				min-width: 0;
+				max-width: none;
+				height: 32px;
+				border: 1px solid #cbd3df;
+				border-radius: 2px;
+				padding: 0 10px;
+				color: #172b46;
+				background: #fafbfc;
+				font: inherit;
+			}
+			.project-archive #exportButton {
+				min-width: 96px;
+				height: 32px;
+				border: 1px solid #1890ff;
+				border-radius: 2px;
+				padding: 0 20px;
+				color: #fff;
+				background: #1890ff;
+				font: inherit;
+				cursor: pointer;
+			}
+			.project-archive #exportButton:hover {
+				background: #40a9ff;
+				border-color: #40a9ff;
+			}
+			.project-archive #exportButton:active {
+				background: #096dd9;
+				border-color: #096dd9;
+			}
+			.project-archive select:focus-visible,
+			.project-archive #exportButton:focus-visible {
+				outline: 2px solid #91caff;
+				outline-offset: 2px;
+			}
+			.project-archive select:disabled {
+				color: #8c96a5;
+				background: #f0f2f5;
+				cursor: not-allowed;
+			}
+			@media (max-width: 380px) {
+				body.project-archive {
+					padding: 16px;
+				}
+				.project-archive .project-selection {
+					flex-wrap: wrap;
+					gap: 8px;
+				}
+				.project-archive .legacy-team {
+					flex-basis: 100%;
+				}
+			}
 			@media (prefers-color-scheme: dark) {
-				body {
-					color: white;
+				body.project-archive {
+					color: #e5e5e5;
+					background: #303030;
+				}
+				.project-archive .legacy-note {
+					color: #b3bcc9;
+				}
+				.project-archive .legacy-team {
+					color: #e5e5e5;
+					background: #404040;
+					border-color: #606060;
+				}
+				.project-archive select:disabled {
+					color: #8d8d8d;
+					background: #333;
 				}
 			}
 		</style>
 	</head>
-	<body>
-		<p id="projectBrowserTip" style="font-size: 11px"></p>
-		<p id="importTip" style="font-size: 11px"></p>
-		<span id="teamLabel" style="font-size: 14px"></span>
-		<select id="teamSelect" style="max-width: 140px">
-			<option value="">---</option>
-		</select>
-		<br />
-		<br />
+	<body class="project-archive">
+		<p id="projectBrowserTip" class="legacy-note"></p>
+		<p id="importTip" class="legacy-note"></p>
+		<div class="project-selection">
+			<label id="teamLabel" class="legacy-label" for="teamSelect"></label>
+			<select id="teamSelect" class="legacy-team">
+				<option value="">---</option>
+			</select>
+		</div>
 		<input id="exportButton" value="" type="button" />
-		<script type="text/javascript">
-			var edaObj = typeof eda !== 'undefined' ? eda : window.parent && window.parent.eda;
-			function t(tag, ...args) {
-				if (edaObj && edaObj.sys_I18n) return edaObj.sys_I18n.text(tag, undefined, undefined, ...args);
-				return tag;
-			}
-
-			function applyI18n() {
-				var els = document.querySelectorAll('[data-i18n]');
-				for (var i = 0; i < els.length; i++) {
-					els[i].textContent = t(els[i].getAttribute('data-i18n'));
-				}
-				var phEls = document.querySelectorAll('[data-i18n-placeholder]');
-				for (var j = 0; j < phEls.length; j++) {
-					phEls[j].placeholder = t(phEls[j].getAttribute('data-i18n-placeholder'));
-				}
-				var titleEls = document.querySelectorAll('[data-i18n-title]');
-				for (var k = 0; k < titleEls.length; k++) {
-					titleEls[k].title = t(titleEls[k].getAttribute('data-i18n-title'));
-				}
-			}
-
+		<script>
+			// 选择当前工程或团队并导出工程文件
 			// 「当前工程」选项的占位值，避免与团队 UUID 冲突
 			var CURRENT_PROJECT_VALUE = '__current_project__';
 
@@ -56,48 +141,51 @@
 			document.getElementById('exportButton').value = t('Export');
 
 			// 下拉列表构成：--- / 当前工程（若已打开工程）/ 全部团队
-			document.addEventListener('DOMContentLoaded', async function () {
-				var sel = document.getElementById('teamSelect');
-				sel.disabled = true;
-				try {
-					var pinfo = await eda.dmt_Project.getCurrentProjectInfo();
-					if (pinfo && pinfo.uuid) {
-						var opt = document.createElement('option');
-						opt.value = CURRENT_PROJECT_VALUE;
-						var label = pinfo.friendlyName || pinfo.name || '';
-						opt.textContent = t('Current Project') + (label ? ' (' + label + ')' : '');
-						sel.appendChild(opt);
+			document.addEventListener(
+				'DOMContentLoaded',
+				/**
+				 * 加载当前工程和团队选项，分别报告两类读取失败并恢复选择器。
+				 */
+				async function () {
+					var sel = document.getElementById('teamSelect');
+					sel.disabled = true;
+					try {
+						var pinfo = await eda.dmt_Project.getCurrentProjectInfo();
+						if (pinfo && pinfo.uuid) {
+							var opt = document.createElement('option');
+							opt.value = CURRENT_PROJECT_VALUE;
+							var label = pinfo.friendlyName || pinfo.name || '';
+							opt.textContent = t('Current Project') + (label ? ' (' + label + ')' : '');
+							sel.appendChild(opt);
+						}
+					} catch (e) {
+						console.error('获取当前工程失败:', e);
 					}
-				} catch (e) {
-					console.error('获取当前工程失败:', e);
-				}
-				try {
-					var teams = await eda.dmt_Team.getAllTeamsInfo();
-					for (var i = 0; i < teams.length; i++) {
-						var teamOption = document.createElement('option');
-						teamOption.innerHTML = teams[i].name;
-						teamOption.value = teams[i].uuid;
-						sel.appendChild(teamOption);
+					try {
+						var teams = await eda.dmt_Team.getAllTeamsInfo();
+						for (var i = 0; i < teams.length; i++) {
+							var teamOption = document.createElement('option');
+							teamOption.innerHTML = teams[i].name;
+							teamOption.value = teams[i].uuid;
+							sel.appendChild(teamOption);
+						}
+					} catch (e) {
+						console.error('获取团队列表失败:', e);
+					} finally {
+						sel.disabled = false;
 					}
-				} catch (e) {
-					console.error('获取团队列表失败:', e);
-				} finally {
-					sel.disabled = false;
-				}
-			});
+				},
+			);
 
-			document.getElementById('exportButton').onclick = async function () {
+			/**
+			 * 按当前工程或团队逐项导出工程文件，依据宿主版本选择格式。
+			 */
+			const exportSelectedProjects = async function () {
 				const selected = document.getElementById('teamSelect').value;
 				if (!selected) {
 					return;
 				}
-				// 获取编辑器版本并确定文件格式
-				const editorVersion = await eda.sys_Environment.getEditorCurrentVersion();
-				console.log('Editor version:', editorVersion);
-				// 版本比较：3.0.0.0以上使用epro2，否则使用epro
-				const versionParts = editorVersion.split('.').map(Number);
-				const isVersion3OrAbove = versionParts[0] >= 3;
-				const fileFormat = isVersion3OrAbove ? '.epro2' : '.epro';
+				const fileFormat = await legacyFileFormat('epro');
 
 				let projectUuids;
 				if (selected === CURRENT_PROJECT_VALUE) {
@@ -121,6 +209,7 @@
 					);
 				}
 			};
+			document.getElementById('exportButton').onclick = exportSelectedProjects;
 		</script>
 	</body>
 </html>

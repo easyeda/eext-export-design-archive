@@ -1,10 +1,19 @@
+<!--
+ @module export-device-archive-with-lcsc-id-v4-page
+ @description 在 EDA V4 中按 C 编号匹配器件，显示导出进度及可复制的未匹配编号。
+-->
 <!doctype html>
 <html lang="zh-Hans">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>导出器件压缩包（根据立创编号）</title>
+		<title>根据 C 编号导出器件</title>
 		<style>
+			/*
+			 * @module export-device-archive-with-lcsc-id-v4-styles
+			 * @description 仅在对应独立 iframe 内加载；统一页面基础、表单、反馈和暗色主题，不影响宿主文档。
+			 * @scope global
+			 */
 			:root {
 				color-scheme: light;
 				--common-bg-color: #fff;
@@ -239,18 +248,200 @@
 			#stage {
 				line-height: 20px;
 			}
+
+			/* 参考图布局：输入区、匹配结果、进度和底部操作，均限制在本页 iframe。 */
+			:root {
+				--common-bg-color: #fcfdff;
+				--common-font-color: #172b46;
+				--common-border-color: #e7ebf1;
+				--muted: #7c8ca6;
+			}
+			.content {
+				padding: 18px 20px 0;
+				gap: 10px;
+				overflow: visible;
+			}
+			html,
+			body {
+				min-height: 100%;
+				height: auto;
+			}
+			.panel {
+				min-height: 100vh;
+				height: auto;
+			}
+			.introduction {
+				display: flex;
+				justify-content: space-between;
+				gap: 16px;
+				flex-wrap: wrap;
+				margin-bottom: 8px;
+			}
+			.introduction p {
+				line-height: 20px;
+			}
+			.input-label {
+				font-weight: bold;
+			}
+			.input-label::after {
+				content: ' *';
+				color: var(--error);
+			}
+			.input-area {
+				position: relative;
+			}
+			#lcscIds {
+				height: 100px;
+				padding: 10px 12px 28px;
+				border-color: #c8d7f1;
+				border-radius: 4px;
+				background: #fff;
+			}
+			#inputCount {
+				position: absolute;
+				bottom: 10px;
+				right: 12px;
+				color: var(--muted);
+				pointer-events: none;
+			}
+			.input-hint {
+				color: var(--muted);
+			}
+			.results-card {
+				border: 1px solid var(--common-border-color);
+				border-radius: 4px;
+				padding: 12px 10px 0;
+				background: #f8fafd;
+			}
+			.results-title {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: baseline;
+				gap: 10px;
+				padding: 0 2px 10px;
+			}
+			.results-title h2 {
+				margin: 0;
+				font-size: 12px;
+			}
+			#validation {
+				min-height: 0;
+				line-height: 18px;
+			}
+			.results {
+				height: 160px;
+				min-height: 100px;
+				flex: none;
+				border: none;
+			}
+			th {
+				background: #f0f3f8;
+				font-weight: bold;
+				padding: 10px 12px;
+			}
+			td {
+				padding: 9px 12px;
+			}
+			.empty {
+				height: 100px;
+				background: #fff;
+			}
+			.empty::before {
+				content: '';
+				display: block;
+				width: 28px;
+				height: 22px;
+				margin: 0 auto 10px;
+				border: 2px solid #cbd7eb;
+				border-radius: 2px;
+				background: linear-gradient(145deg, #edf3fc 50%, #dce7f7 50%);
+			}
+			footer {
+				padding: 12px 20px 16px;
+				border-top: none;
+			}
+			.stage-row {
+				display: flex;
+				justify-content: space-between;
+				gap: 12px;
+				color: var(--muted);
+			}
+			.progress-track {
+				height: 6px;
+				border-radius: 4px;
+				margin: 6px 0 16px;
+			}
+			progress {
+				height: 6px;
+			}
+			.footer-row {
+				gap: 10px;
+			}
+			#status {
+				color: var(--primary);
+			}
+			button {
+				height: 32px;
+			}
+			#export {
+				min-width: 108px;
+			}
+			@media (max-width: 460px) {
+				.content {
+					padding: 12px 12px 0;
+				}
+				footer {
+					padding: 12px;
+				}
+				.footer-row {
+					flex-wrap: wrap;
+				}
+				#status {
+					flex-basis: 100%;
+				}
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					color-scheme: dark;
+					--common-bg-color: #303030;
+					--common-font-color: #e5e5e5;
+					--common-border-color: #505050;
+					--input-border: #606060;
+					--muted: #a0a8b5;
+					--disabled-bg: #404040;
+				}
+				#lcscIds,
+				.empty {
+					background: #383838;
+				}
+				.results-card {
+					background: #353535;
+				}
+				th {
+					background: #404040;
+				}
+			}
 		</style>
 	</head>
 	<body>
 		<div class="panel">
 			<main class="content">
-				<p class="hint" data-i18n="LCSC archive introduction">从系统库匹配器件，导出可重新导入的 .elibz2 压缩包。</p>
-				<div class="label-row">
-					<label for="lcscIds" data-i18n="LCSC part numbers">立创编号</label
-					><span class="hint" data-i18n="LCSC separators">支持换行、逗号或空格分隔，自动去重</span>
+				<div class="introduction">
+					<p class="hint" data-i18n="LCSC archive introduction">从系统库匹配器件，导出可重新导入的 .elibz2 压缩包。</p>
+					<p class="hint" data-i18n="LCSC separators">支持换行、逗号或空格分隔，自动去重</p>
 				</div>
-				<textarea id="lcscIds" placeholder="C25804&#10;C2040" spellcheck="false" autocomplete="off" aria-describedby="validation"></textarea>
-				<p id="validation" class="hint" aria-live="polite"></p>
+				<label class="input-label" for="lcscIds" data-i18n="LCSC part numbers">立创编号</label>
+				<div class="input-area">
+					<textarea
+						id="lcscIds"
+						placeholder="C25804&#10;C2040"
+						spellcheck="false"
+						autocomplete="off"
+						aria-describedby="validation inputHint"
+					></textarea
+					><output id="inputCount">0 / 1000</output>
+				</div>
+				<p id="inputHint" class="input-hint" data-i18n="LCSC input limit hint">输入多个编号后自动去重，最多支持 1000 个编号。</p>
 				<section id="unmatchedSection" class="unmatched" hidden>
 					<div class="label-row">
 						<label id="unmatchedLabel" for="unmatchedIds"></label>
@@ -259,21 +450,30 @@
 					<textarea id="unmatchedIds" readonly spellcheck="false" aria-describedby="copyFeedback"></textarea>
 					<p id="copyFeedback" class="hint" role="status"></p>
 				</section>
-				<div class="results">
-					<table aria-label="匹配结果">
-						<thead>
-							<tr>
-								<th data-i18n="LCSC part numbers">立创编号</th>
-								<th data-i18n="Device name">器件名称</th>
-								<th data-i18n="Match status">匹配状态</th>
-							</tr>
-						</thead>
-						<tbody id="resultRows"></tbody>
-					</table>
-				</div>
+				<section class="results-card">
+					<div class="results-title">
+						<h2 data-i18n="Match results">匹配结果</h2>
+						<p id="validation" class="hint" aria-live="polite"></p>
+					</div>
+					<div class="results">
+						<table aria-label="匹配结果">
+							<thead>
+								<tr>
+									<th data-i18n="LCSC part numbers">立创编号</th>
+									<th data-i18n="Device name">器件名称</th>
+									<th data-i18n="Match status">匹配状态</th>
+								</tr>
+							</thead>
+							<tbody id="resultRows"></tbody>
+						</table>
+					</div>
+				</section>
 			</main>
 			<footer>
-				<p id="stage" class="hint"></p>
+				<div class="stage-row">
+					<p id="stage" class="hint"></p>
+					<output id="progressPercent">0%</output>
+				</div>
 				<div id="progressTrack" class="progress-track"><progress id="progress" value="0" max="1" aria-label="导出进度"></progress></div>
 				<div class="footer-row">
 					<p id="status" role="status"></p>
@@ -282,22 +482,39 @@
 				</div>
 			</footer>
 		</div>
-		<script src="/iframe/js/lcsc-export-v4.js"></script>
 		<script>
 			'use strict';
+
+			// 页面中的器件数据、输入控件和翻译
+
 			const api = typeof eda !== 'undefined' ? eda : window.parent?.eda;
+
+			/**
+			 * 按 ID 获取 V4 编号导出页面元素。
+			 * @param {string} id - 元素 ID。
+			 * @returns {HTMLElement} 页面元素；不存在时为 null。
+			 */
 			const $ = (id) => document.getElementById(id);
+
+			let busy = false;
+
+			let progressTimer;
+
+			// 用户操作：读取、筛选与导出
+
+			/**
+			 * 使用宿主语言翻译文案并传入位置参数。
+			 * @param {string} key - 翻译键。
+			 * @param {unknown[]} args - 文案位置参数。
+			 * @returns {string} 翻译结果，无国际化接口时返回键名。
+			 */
 			function t(key, ...args) {
 				return api?.sys_I18n ? api.sys_I18n.text(key, undefined, undefined, ...args) : key;
 			}
-			document.title = t('Export Device Archive with LCSC ID');
-			document.querySelectorAll('[data-i18n]').forEach((el) => {
-				el.textContent = t(el.dataset.i18n);
-			});
-			document.querySelector('table').setAttribute('aria-label', t('Match results'));
-			$('progress').setAttribute('aria-label', t('Export progress'));
-			let busy = false;
-			let progressTimer;
+
+			/**
+			 * 清除等待计时器并恢复原生进度条的无障碍状态。
+			 */
 			function stopWaiting() {
 				clearInterval(progressTimer);
 				progressTimer = undefined;
@@ -306,33 +523,75 @@
 				$('progressTrack').removeAttribute('aria-label');
 				$('progress').removeAttribute('aria-hidden');
 			}
+
+			/**
+			 * 切换到没有确定百分比的导出阶段，并显示累计等待时间。
+			 * @param {string} key - 阶段文案键。
+			 * @param {unknown[]} args - 阶段文案位置参数。
+			 */
 			function showWaiting(key, ...args) {
 				stopWaiting();
 				const started = Date.now();
 				$('progressTrack').classList.add('indeterminate');
+				$('progressPercent').textContent = '—';
 				$('progressTrack').setAttribute('role', 'progressbar');
 				$('progressTrack').setAttribute('aria-label', t(key, ...args));
 				$('progress').setAttribute('aria-hidden', 'true');
 				$('stage').textContent = t(key, ...args);
+				/**
+				 * 根据本阶段起始时间更新等待时长。
+				 */
 				const tick = () => {
 					$('status').textContent = t('Elapsed ${1} · Waiting for completion', new Date(Date.now() - started).toISOString().slice(11, 19));
 				};
 				tick();
 				progressTimer = setInterval(tick, 1000);
 			}
-			window.addEventListener('pagehide', stopWaiting);
+
+			/**
+			 * 校验输入编号，展示错误或去重统计并更新导出按钮状态。
+			 * @returns {object} 解析后的编号集合与统计。
+			 */
 			function validate() {
 				const parsed = lcscExportV4.parseIds($('lcscIds').value);
 				$('validation').textContent = parsed.invalid.length
 					? t('Invalid LCSC numbers: ${1}', parsed.invalid.join(', '))
 					: t('${1} unique numbers, ${2} duplicates removed', parsed.ids.length, parsed.duplicates);
-				$('validation').className = parsed.invalid.length ? 'error' : 'hint';
-				$('lcscIds').setAttribute('aria-invalid', String(parsed.invalid.length > 0));
-				$('export').disabled = busy || !api || !parsed.ids.length || !!parsed.invalid.length;
+				const overLimit = parsed.ids.length > 1000;
+				$('inputCount').textContent = parsed.ids.length + ' / 1000';
+				if (overLimit) $('validation').textContent = t('LCSC input limit exceeded');
+				$('validation').className = parsed.invalid.length || overLimit ? 'error' : 'hint';
+				$('lcscIds').setAttribute('aria-invalid', String(parsed.invalid.length > 0 || overLimit));
+				$('export').disabled = busy || !api || !parsed.ids.length || !!parsed.invalid.length || overLimit;
 				return parsed;
 			}
+
+			/**
+			 * 显示匹配明细并单独汇总可复制的未匹配编号。
+			 * @param {object[]} rows - 当前查询结果快照。
+			 */
 			function renderRows(rows) {
-				const missing = [...new Set(rows.filter((row) => row.status === 'missing').map((row) => row.id))];
+				const missing = [
+					...new Set(
+						rows
+							.filter(
+								/**
+								 * 筛出查询成功但未找到器件的编号。
+								 * @param {object} row - 当前编号查询结果。
+								 * @returns {boolean} 是否属于未匹配结果。
+								 */
+								(row) => row.status === 'missing',
+							)
+							.map(
+								/**
+								 * 从未匹配查询行提取原始 C 编号。
+								 * @param {object} row - 查询结果行。
+								 * @returns {string} 未匹配编号。
+								 */
+								(row) => row.id,
+							),
+					),
+				];
 				$('unmatchedSection').hidden = missing.length === 0;
 				$('unmatchedLabel').textContent = t('Unmatched numbers (${1})', missing.length);
 				const missingText = missing.join('\n');
@@ -368,7 +627,11 @@
 					$('resultRows').append(tr);
 				}
 			}
-			$('copyUnmatched').onclick = async () => {
+
+			/**
+			 * 沿用现有未匹配编号复制流程，并显示复制成功或手动复制提示。
+			 */
+			const copyUnmatchedNumbers = async () => {
 				const field = $('unmatchedIds');
 				const text = field.value;
 				if (!text) return;
@@ -390,25 +653,37 @@
 					$('copyFeedback').textContent = t(copied ? 'Unmatched numbers copied' : 'Numbers selected; press Ctrl+C to copy');
 				}
 			};
+
+			/**
+			 * 清空旧结果和等待状态，恢复输入校验及待匹配提示。
+			 */
 			function resetResults() {
 				stopWaiting();
 				$('stage').textContent = t('Ready to match');
 				renderRows([]);
 				$('progress').value = 0;
+				$('progressPercent').textContent = '0%';
 				$('status').textContent = t(api ? 'Please set export parameters' : 'Open this page in EasyEDA');
 				$('status').className = '';
 				validate();
 			}
-			$('lcscIds').addEventListener('input', resetResults);
-			$('clear').onclick = () => {
+
+			/**
+			 * 清空编号输入并重置结果，然后聚焦输入框。
+			 */
+			const clearPartNumbers = () => {
 				$('lcscIds').value = '';
 				resetResults();
 				$('lcscIds').focus();
 			};
-			$('export').onclick = async () => {
+
+			/**
+			 * 校验并匹配编号、生成库文件和调用宿主保存，分阶段显示进度并恢复控件。
+			 */
+			const exportMatchedDevices = async () => {
 				if (busy) return;
 				const parsed = validate();
-				if (!api || !parsed.ids.length || parsed.invalid.length) return;
+				if (!api || !parsed.ids.length || parsed.invalid.length || parsed.ids.length > 1000) return;
 				busy = true;
 				$('lcscIds').readOnly = true;
 				$('clear').disabled = true;
@@ -419,14 +694,31 @@
 				$('stage').textContent = t('Step 1/3 · Matching part numbers');
 				$('progress').max = parsed.ids.length;
 				$('progress').value = 0;
+				$('progressPercent').textContent = '0%';
 				$('status').textContent = t('Querying devices (${1}/${2})', 0, parsed.ids.length);
 				try {
-					const result = await lcscExportV4.queryDevices(api, parsed.ids, (rows) => {
-						renderRows(rows);
-						$('progress').value = rows.length;
-						$('status').textContent = t('Querying devices (${1}/${2})', rows.length, parsed.ids.length);
-					});
-					const matched = result.rows.filter((row) => row.device).length;
+					const result = await lcscExportV4.queryDevices(
+						api,
+						parsed.ids,
+						/**
+						 * 根据逐编号查询回调刷新表格、进度和查询数量。
+						 * @param {object[]} rows - 截至当前的查询结果快照。
+						 */
+						(rows) => {
+							renderRows(rows);
+							$('progress').value = rows.length;
+							$('progressPercent').textContent = Math.round((rows.length / parsed.ids.length) * 100) + '%';
+							$('status').textContent = t('Querying devices (${1}/${2})', rows.length, parsed.ids.length);
+						},
+					);
+					const matched = result.rows.filter(
+						/**
+						 * 统计含器件的匹配查询行。
+						 * @param {object} row - 当前查询结果行。
+						 * @returns {object} 匹配器件，未匹配时为假值。
+						 */
+						(row) => row.device,
+					).length;
 					if (!matched) {
 						$('stage').textContent = t('No exportable devices; check the results');
 						$('status').textContent = t('No exportable devices; check the results');
@@ -440,6 +732,7 @@
 					stopWaiting();
 					$('stage').textContent = t('Archive generation completed');
 					$('progress').value = $('progress').max;
+					$('progressPercent').textContent = '100%';
 					// saveFile returns void, so cancellation cannot be distinguished from a saved file.
 					$('status').textContent = t(
 						'Archive ready: ${1} matched, ${2} skipped. Check the save result.',
@@ -449,6 +742,7 @@
 				} catch (error) {
 					$('stage').textContent = t('Export failed');
 					$('progress').value = 0;
+					$('progressPercent').textContent = '0%';
 					$('status').textContent = t('Export error: ${1}', String(error.message || error));
 					$('status').className = 'error';
 				} finally {
@@ -459,7 +753,177 @@
 					validate();
 				}
 			};
-			resetResults();
+
+			// 解析编号并查询系统库
+
+			('use strict');
+			{
+				const root = globalThis;
+
+				/**
+				 * 按常用分隔符解析 C 编号，统一大写并区分有效、无效和重复输入。
+				 * @param {string} value - 用户输入的编号文本。
+				 * @returns {object} 合法编号、无效编号以及重复数量。
+				 */
+				function parseIds(value) {
+					const tokens = value
+						.trim()
+						.toUpperCase()
+						.split(/[\s,，;；、]+/)
+						.filter(Boolean);
+					const unique = [...new Set(tokens)];
+					return {
+						ids: unique.filter(
+							/**
+							 * 判断编号是否为 C 加不含前导零的正整数。
+							 * @param {string} id - 已转换为大写的输入项。
+							 * @returns {boolean} 是否为合法编号。
+							 */
+							(id) => /^C[1-9]\d*$/.test(id),
+						),
+						invalid: unique.filter(
+							/**
+							 * 识别不符合完整 C 编号格式的输入。
+							 * @param {string} id - 已转换为大写的输入项。
+							 * @returns {boolean} 是否为无效编号。
+							 */
+							(id) => !/^C[1-9]\d*$/.test(id),
+						),
+						duplicates: tokens.length - unique.length,
+					};
+				}
+
+				/**
+				 * 逐页搜索系统库，严格匹配供应商编号并检测分页重复。
+				 * @param {object} api - 宿主 SDK 对象。
+				 * @param {string} id - 标准化的完整 C 编号。
+				 * @param {string} libraryUuid - 系统库 UUID。
+				 * @returns {Promise<object>} 匹配器件，搜索结束仍无匹配时为 undefined。
+				 */
+				async function findDevice(api, id, libraryUuid) {
+					// V4 currently returns no system-library matches from getByLcscIds.
+					// Search without a symbol-type restriction, then require an exact supplier ID.
+					const seen = new Set();
+					for (let page = 1; ; page++) {
+						const results = await api.lib_Device.search(id, libraryUuid, undefined, undefined, 50, page);
+						if (!Array.isArray(results)) throw new Error('Invalid device search response');
+						const match = results.find(
+							/**
+							 * 确认搜索结果的供应商编号精确匹配且包含器件 UUID。
+							 * @param {object} item - 当前器件搜索结果。
+							 * @returns {string} 匹配时返回 UUID，否则为假值。
+							 */
+							(item) =>
+								String(item.supplierId || '')
+									.trim()
+									.toUpperCase() === id && item.uuid,
+						);
+						if (match) return match;
+						if (results.length < 50) return undefined;
+						const signature = results
+							.map(
+								/**
+								 * 提取 UUID 生成分页签名。
+								 * @param {object} item - 搜索结果中的器件。
+								 * @returns {string} 器件唯一标识。
+								 */
+								(item) => item.uuid,
+							)
+							.join(',');
+						if (seen.has(signature)) throw new Error('Device search pagination did not advance');
+						seen.add(signature);
+					}
+				}
+
+				/**
+				 * 依次查询所有 C 编号并将匹配、缺失和错误结果报告给页面。
+				 * @param {object} api - 宿主 SDK 对象。
+				 * @param {string[]} ids - 已校验且去重的 C 编号。
+				 * @param {Function} onProgress - 接收当前结果快照的进度回调。
+				 * @returns {Promise<object>} 系统库 UUID 和全部查询行。
+				 */
+				async function queryDevices(api, ids, onProgress) {
+					const libraryUuid = await api.lib_LibrariesList.getSystemLibraryUuid();
+					if (!libraryUuid) throw new Error('System library unavailable');
+					const rows = [];
+					for (const id of ids) {
+						let row;
+						try {
+							const device = await findDevice(api, id, libraryUuid);
+							row = { id, device, status: device ? 'matched' : 'missing' };
+						} catch (error) {
+							row = { id, status: 'error', error: String(error.message || error) };
+						}
+						rows.push(row);
+						onProgress(rows.slice());
+					}
+					return { libraryUuid, rows };
+				}
+
+				/**
+				 * 将匹配器件 UUID 去重后调用正式 SDK 生成库文件。
+				 * @param {object} api - 宿主 SDK 对象。
+				 * @param {object} result - 包含库 UUID 与查询行的结果。
+				 * @returns {Promise<File>} 非空库文件；无匹配或空文件时拒绝。
+				 */
+				async function createArchive(api, result) {
+					const uuids = [
+						...new Set(
+							result.rows
+								.filter(
+									/**
+									 * 筛出具有匹配器件的查询行。
+									 * @param {object} row - 一条编号查询结果。
+									 * @returns {object} 匹配器件或未匹配时的假值。
+									 */
+									(row) => row.device,
+								)
+								.map(
+									/**
+									 * 读取匹配行中器件的 UUID。
+									 * @param {object} row - 含 device 的匹配行。
+									 * @returns {string} 可导出的器件 UUID。
+									 */
+									(row) => row.device.uuid,
+								),
+						),
+					];
+					if (!uuids.length) throw new Error('No matched devices');
+					const file = await api.sys_FileManager.getDeviceFileByDeviceUuid(uuids, result.libraryUuid, 'elibz2');
+					if (!file || !file.size) throw new Error('Empty device archive');
+					return file;
+				}
+
+				const exports = { parseIds, findDevice, queryDevices, createArchive };
+				if (typeof module !== 'undefined' && module.exports) module.exports = exports;
+				else root.lcscExportV4 = exports;
+			}
+
+			/**
+			 * 页面加载后显示初始文案、绑定按钮操作并准备可选库。
+			 */
+			function initializeLcscExportPage() {
+				('use strict');
+				document.title = t('Export Device Archive with LCSC ID');
+				document.querySelectorAll('[data-i18n]').forEach(
+					/**
+					 * 将元素的国际化键渲染为当前语言文案。
+					 * @param {HTMLElement} el - 带 data-i18n 的元素。
+					 */
+					(el) => {
+						el.textContent = t(el.dataset.i18n);
+					},
+				);
+				document.querySelector('table').setAttribute('aria-label', t('Match results'));
+				$('progress').setAttribute('aria-label', t('Export progress'));
+				window.addEventListener('pagehide', stopWaiting);
+				$('copyUnmatched').onclick = copyUnmatchedNumbers;
+				$('lcscIds').addEventListener('input', resetResults);
+				$('clear').onclick = clearPartNumbers;
+				$('export').onclick = exportMatchedDevices;
+				resetResults();
+			}
+			initializeLcscExportPage();
 		</script>
 	</body>
 </html>

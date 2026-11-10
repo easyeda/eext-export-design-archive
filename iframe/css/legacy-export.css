@@ -1,0 +1,29 @@
+/*
+ * @module legacy-export-styles
+ * @description V2 器件、封装、工程和旧版 C 编号页面共用的文本尺寸与暗色文字。
+ * @scope body
+ */
+@media (prefers-color-scheme: dark) {
+	body {
+		color: white;
+	}
+}
+body .legacy-note {
+	font-size: 11px;
+}
+body .legacy-label {
+	font-size: 14px;
+}
+body .legacy-library {
+	max-width: 160px;
+}
+body .legacy-number {
+	width: 50px;
+}
+body .legacy-team {
+	max-width: 140px;
+}
+body .legacy-ids {
+	resize: none;
+	width: 280px;
+}

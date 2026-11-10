@@ -1,7 +1,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { parseIds, findDevice, queryDevices, createArchive } = require('../iframe/js/lcsc-export-v4');
+const { parseIds, findDevice, queryDevices, createArchive } = require('./page-source.cjs').loadLibrary(
+	'export-device-archive-with-lcsc-id-v4.html',
+	'lcscExportV4',
+);
 
 (async () => {
 	assert.deepEqual(parseIds(' c25804，C2040; C25804\nC0 BAD C12x '), {

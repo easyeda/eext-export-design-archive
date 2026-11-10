@@ -1,0 +1,65 @@
+[
+	{
+		"file": "export-device-list.html",
+		"rule": "inline-style",
+		"line": 1268,
+		"lineHash": "ed5da090f0440dd5a514aa9cf67627caa0504544916fe4035130ffc242be7e47",
+		"reason": "菜单需跟随触发按钮的实际位置和可用视口高度，防止被窗口裁切；仅保留这四处既有动态定位。",
+		"approval": "用户在本会话明确选择“保留现有定位，记录精确例外（推荐）”。",
+		"expires": "2027-11-09"
+	},
+	{
+		"file": "export-device-list.html",
+		"rule": "inline-style",
+		"line": 1269,
+		"lineHash": "d52c95c0a16a26960bac37c200235aea760e3e0cc9d12defb5a1f9adf2cf47ec",
+		"reason": "菜单需跟随触发按钮的实际位置和可用视口高度，防止被窗口裁切；仅保留这四处既有动态定位。",
+		"approval": "用户在本会话明确选择“保留现有定位，记录精确例外（推荐）”。",
+		"expires": "2027-11-09"
+	},
+	{
+		"file": "export-device-list.html",
+		"rule": "inline-style",
+		"line": 1270,
+		"lineHash": "b5e149ac3bf75a37d84eae3fa73e48fde39c6a7010ae7b13e6ae4a2943a60308",
+		"reason": "菜单需跟随触发按钮的实际位置和可用视口高度，防止被窗口裁切；仅保留这四处既有动态定位。",
+		"approval": "用户在本会话明确选择“保留现有定位，记录精确例外（推荐）”。",
+		"expires": "2027-11-09"
+	},
+	{
+		"file": "export-device-list.html",
+		"rule": "inline-style",
+		"line": 1271,
+		"lineHash": "840f20e91ffa69e208ca20e00da74df48a36842f349e39683bcabfe58c27674e",
+		"reason": "菜单需跟随触发按钮的实际位置和可用视口高度，防止被窗口裁切；仅保留这四处既有动态定位。",
+		"approval": "用户在本会话明确选择“保留现有定位，记录精确例外（推荐）”。",
+		"expires": "2027-11-09"
+	},
+	{
+		"file": "export-device-archive-v3.html",
+		"rule": "file-size",
+		"line": 1,
+		"lineHash": "d3ac25ddc7ba9779c0556d543e4994d158e16a5a359347a1321dd236f1af0b67",
+		"reason": "遵循新版技能，将仅本页面使用的脚本和样式集中于 HTML，保留页面内功能分段，不为满足行数限制拆散页面。",
+		"approval": "用户在本会话明确批准：“批准这三处行数例外，保留页面代码集中（推荐）”。",
+		"expires": "2027-11-09"
+	},
+	{
+		"file": "export-device-archive-with-lcsc-id-v4.html",
+		"rule": "file-size",
+		"line": 1,
+		"lineHash": "d3ac25ddc7ba9779c0556d543e4994d158e16a5a359347a1321dd236f1af0b67",
+		"reason": "遵循新版技能，将仅本页面使用的脚本和样式集中于 HTML，保留页面内功能分段，不为满足行数限制拆散页面。",
+		"approval": "用户在本会话明确批准：“批准这三处行数例外，保留页面代码集中（推荐）”。",
+		"expires": "2027-11-09"
+	},
+	{
+		"file": "export-device-list.html",
+		"rule": "file-size",
+		"line": 1,
+		"lineHash": "d3ac25ddc7ba9779c0556d543e4994d158e16a5a359347a1321dd236f1af0b67",
+		"reason": "遵循新版技能，将仅本页面使用的脚本和样式集中于 HTML，保留页面内功能分段，不为满足行数限制拆散页面。",
+		"approval": "用户在本会话明确批准：“批准这三处行数例外，保留页面代码集中（推荐）”。",
+		"expires": "2027-11-09"
+	}
+]

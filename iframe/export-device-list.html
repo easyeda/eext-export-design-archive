@@ -1,25 +1,32 @@
+<!--
+ @module export-device-list-page
+ @description 读取器件库并显示可筛选、排序和勾选的清单，将用户选中的器件导出为 Excel。
+-->
 <!doctype html>
 <html lang="zh-Hans">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<title>导出器件清单</title>
+		<title>读取并导出器件清单</title>
 		<script src="/iframe/js/xlsx.full.min.js"></script>
-		<script src="/iframe/js/device-list-source.js"></script>
-		<script src="/iframe/js/device-list-model.js"></script>
 		<style>
+			/*
+ * @module export-device-list-styles
+ * @description 器件清单页的读取栏、筛选卡片、结果表格、分页及导出按钮；菜单使用已获批的动态定位。
+ * @scope global
+ */
 			:root {
 				color-scheme: light;
-				--common-bg-color: #fff;
-				--common-font-color: #333;
-				--common-border-color: #e9e9e9;
-				--border: #d9d9d9;
+				--common-bg-color: #fcfdff;
+				--common-font-color: #172b46;
+				--common-border-color: #e5ebf3;
+				--border: #cfd7e4;
 				--brand: #1890ff;
-				--muted: #868686;
-				--bg-color-hover-drop-down-menuItem: #e6f7ff;
+				--muted: #8190a8;
+				--bg-color-hover-drop-down-menuItem: #eaf4ff;
 				--font-color-hover-drop-down-menuItem: #1890ff;
-				--bg-color-table-header: #ebebeb;
-				--bg-color-1-table-row: #f5f5f5;
+				--bg-color-table-header: #f1f4f9;
+				--bg-color-1-table-row: #f8fafd;
 				--error: #e55649;
 			}
 			* {
@@ -27,29 +34,34 @@
 			}
 			html,
 			body {
-				height: 100%;
 				margin: 0;
+				min-height: 100%;
 			}
 			body,
 			input,
 			button {
 				font:
-					12px 'Microsoft YaHei',
+					12px/1.5 'Microsoft YaHei',
 					Arial,
 					sans-serif;
 			}
 			body {
-				color: var(--common-font-color);
-				background: var(--common-bg-color);
-			}
-			body {
+				padding: 16px;
 				display: flex;
 				flex-direction: column;
+				gap: 12px;
+				color: var(--common-font-color);
+				background: var(--common-bg-color);
+				min-height: 100vh;
+			}
+			p {
+				margin: 0;
+				line-height: 20px;
 			}
 			button {
-				min-width: 96px;
-				height: 28px;
-				padding: 0 10px;
+				min-width: 88px;
+				height: 30px;
+				padding: 0 12px;
 				border: 1px solid var(--border);
 				border-radius: 2px;
 				background: var(--common-bg-color);
@@ -71,36 +83,34 @@
 			}
 			button:disabled {
 				color: var(--muted);
-				background: #f1f1f1;
+				background: #f2f4f7;
 				cursor: not-allowed;
 			}
 			button:focus-visible,
 			input:focus-visible {
-				outline: 2px solid var(--brand);
-				outline-offset: 1px;
+				outline: 2px solid #91caff;
+				outline-offset: 2px;
 			}
 			input[type='text'] {
-				height: 24px;
+				height: 30px;
+				min-width: 80px;
+				padding: 0 8px;
 				border: 1px solid var(--border);
 				border-radius: 2px;
-				padding: 0 8px;
-				min-width: 120px;
+				background: var(--common-bg-color);
 				color: inherit;
 			}
 			input[type='checkbox'] {
 				width: 14px;
 				height: 14px;
+				margin: 0;
 				accent-color: var(--brand);
 				vertical-align: middle;
 			}
 			label {
 				display: inline-flex;
-				gap: 4px;
 				align-items: center;
-			}
-			p {
-				margin: 0;
-				line-height: 20px;
+				gap: 8px;
 			}
 			.toolbar,
 			.filter-tools,
@@ -108,77 +118,155 @@
 			.pager {
 				display: flex;
 				align-items: center;
-				gap: 8px;
+				gap: 10px;
 				flex-wrap: wrap;
 			}
 			.toolbar {
-				padding: 12px 16px;
-				border-bottom: 1px solid var(--common-border-color);
+				padding: 0 2px 4px;
+				flex-shrink: 0;
+			}
+			.toolbar > span:first-child {
+				min-width: 90px;
+			}
+			#library {
+				width: 280px;
+				max-width: 100%;
+			}
+			#load {
+				background: #eaf4ff;
+				color: var(--brand);
+				border-color: var(--brand);
+				min-width: 96px;
+			}
+			#load:disabled {
+				opacity: 0.55;
+			}
+			.hint {
+				color: var(--muted);
+			}
+			.filters,
+			.results-panel {
+				padding: 12px;
+				border: 1px solid var(--common-border-color);
+				border-radius: 4px;
 			}
 			.filters {
-				padding: 12px 16px 8px;
 				flex-shrink: 0;
 			}
 			.filter-tools {
-				margin-bottom: 8px;
+				margin-bottom: 10px;
+			}
+			.section-heading {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				margin: 0;
+				font-size: 12px;
+				font-weight: 700;
+			}
+			.section-heading::before {
+				content: '';
+				width: 3px;
+				height: 18px;
+				border-radius: 2px;
+				background: var(--brand);
+			}
+			#addRule {
+				border-color: #b1d4ff;
+				color: var(--brand);
+				background: #f0f7ff;
+			}
+			#addRule::before {
+				content: '+';
+				margin-right: 8px;
+				font-size: 18px;
+				line-height: 1;
+				vertical-align: -1px;
 			}
 			#rules {
-				max-height: 120px;
+				max-height: 144px;
 				overflow: auto;
 			}
 			.rule {
 				display: flex;
-				gap: 8px;
 				align-items: center;
+				gap: 8px;
 				margin-bottom: 8px;
+			}
+			.rule:last-child {
+				margin-bottom: 0;
 			}
 			.rule > input {
 				flex: 1;
+				min-width: 80px;
+			}
+			.rule .dropdown:first-child {
+				width: 180px;
+			}
+			.rule .dropdown:nth-child(2) {
+				width: 124px;
+				min-width: 100px;
 			}
 			.rule button.remove {
-				min-width: 56px;
+				min-width: 34px;
+				width: 34px;
+				padding: 0;
+				font-size: 0;
+			}
+			.rule button.remove::before {
+				content: '';
+				display: inline-block;
+				width: 10px;
+				height: 13px;
+				border: 1.5px solid var(--muted);
+				border-top: 3px double var(--muted);
+				border-radius: 1px;
+				vertical-align: middle;
 			}
 			.dropdown {
 				position: relative;
-				min-width: 150px;
+				min-width: 120px;
 			}
 			.dropdown-trigger {
 				width: 100%;
-				height: 24px;
+				height: 30px;
+				padding-right: 24px;
 				text-align: left;
 				overflow: hidden;
 				text-overflow: ellipsis;
 				white-space: nowrap;
-				padding-right: 20px;
 			}
 			.dropdown-trigger::after {
 				content: '';
 				position: absolute;
-				right: 8px;
-				top: 10px;
-				border: 4px solid transparent;
-				border-top-color: var(--muted);
+				right: 10px;
+				top: 12px;
+				width: 6px;
+				height: 6px;
+				border-right: 2px solid var(--muted);
+				border-bottom: 2px solid var(--muted);
+				transform: rotate(45deg);
 			}
 			.dropdown-options {
 				position: fixed;
 				z-index: 100;
-				overflow: auto;
 				max-height: 220px;
 				min-width: 150px;
+				overflow: auto;
 				background: var(--common-bg-color);
 				border: 1px solid var(--border);
-				box-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+				box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 			}
 			.dropdown-options[hidden] {
 				display: none;
 			}
 			.dropdown-options button {
 				display: block;
+				width: 100%;
+				min-width: 0;
 				border: 0;
 				border-radius: 0;
-				width: 100%;
 				text-align: left;
-				height: 24px;
 				white-space: nowrap;
 			}
 			.dropdown-options button:hover,
@@ -186,64 +274,86 @@
 				background: var(--bg-color-hover-drop-down-menuItem);
 				color: var(--font-color-hover-drop-down-menuItem);
 			}
-			#library {
-				width: 280px;
-			}
-			.hint {
-				color: var(--muted);
-			}
 			#filterError {
 				color: var(--error);
-				min-height: 20px;
+			}
+			#filterError:empty {
+				display: none;
+			}
+			.results-panel {
+				display: flex;
+				flex-direction: column;
+				flex: 1;
+				min-height: 280px;
+				gap: 10px;
 			}
 			.selection-tools {
-				padding: 0 16px 8px;
+				flex-shrink: 0;
+			}
+			#selectFiltered::before {
+				content: '';
+				display: inline-block;
+				width: 12px;
+				height: 12px;
+				margin-right: 8px;
+				border: 1px solid var(--border);
+				border-radius: 2px;
+				background: var(--common-bg-color);
+				vertical-align: -2px;
 			}
 			.table-wrap {
-				margin: 0 16px;
 				flex: 1;
-				min-height: 100px;
+				min-height: 180px;
+				max-height: 48vh;
 				overflow: auto;
-				border-top: 1px solid var(--common-border-color);
-				border-bottom: 1px solid var(--common-border-color);
+				border: 1px solid var(--common-border-color);
+				border-radius: 2px;
 			}
 			table {
-				border-collapse: separate;
-				border-spacing: 0;
 				min-width: 100%;
+				border-spacing: 0;
+				border-collapse: separate;
 				white-space: nowrap;
 			}
 			th,
 			td {
-				padding: 4px 8px;
-				height: 28px;
 				max-width: 320px;
-				overflow: hidden;
-				text-overflow: ellipsis;
+				height: 32px;
+				padding: 6px 12px;
+				border-right: 1px solid var(--common-border-color);
 				border-bottom: 1px solid var(--common-border-color);
 				text-align: left;
+				overflow: hidden;
+				text-overflow: ellipsis;
 			}
 			th {
 				position: sticky;
 				top: 0;
 				z-index: 2;
 				background: var(--bg-color-table-header);
-				font-weight: normal;
+				font-weight: 400;
+				color: #4d6383;
 			}
 			th:first-child,
 			td:first-child {
 				position: sticky;
 				left: 0;
 				z-index: 1;
+				width: 40px;
+				text-align: center;
 				background: var(--common-bg-color);
 			}
 			th:first-child {
 				z-index: 3;
 				background: var(--bg-color-table-header);
 			}
+			th:last-child,
+			td:last-child {
+				border-right: 0;
+			}
 			th button {
 				min-width: 0;
-				height: 24px;
+				height: 20px;
 				padding: 0;
 				border: 0;
 				background: transparent;
@@ -254,42 +364,104 @@
 			tr.selected td {
 				background: var(--bg-color-hover-drop-down-menuItem);
 			}
-			.empty {
+			td.empty {
+				position: static;
+				height: 180px;
+				padding: 32px;
 				text-align: center;
-				padding: 24px;
 				color: var(--muted);
+				background: var(--common-bg-color);
+			}
+			.empty::before {
+				content: '';
+				display: block;
+				width: 46px;
+				height: 36px;
+				margin: 0 auto 18px;
+				border: 2px solid #d6deea;
+				border-radius: 2px;
+				background: linear-gradient(150deg, #edf1f7 50%, #dce3ed 50%);
 			}
 			.pager {
-				padding: 8px 16px;
+				flex-shrink: 0;
 				justify-content: flex-end;
+				padding-top: 8px;
+				border-top: 1px solid var(--common-border-color);
 			}
 			#summary {
 				margin-right: auto;
 			}
 			footer {
 				flex-shrink: 0;
-				padding: 12px 16px;
-				border-top: 1px solid var(--common-border-color);
 			}
 			.footer-row {
 				display: flex;
-				gap: 8px;
 				align-items: center;
 				justify-content: flex-end;
+				gap: 12px;
 			}
 			#messageBar {
 				flex: 1;
 				overflow-wrap: anywhere;
 			}
+			#messageBar:empty {
+				display: none;
+			}
 			progress {
+				display: block;
 				width: 100%;
 				height: 5px;
-				display: block;
 				margin-bottom: 8px;
 				accent-color: var(--brand);
 			}
 			progress[hidden] {
 				display: none;
+			}
+			@media (max-width: 650px) {
+				body {
+					padding: 10px;
+				}
+				.toolbar {
+					gap: 8px;
+				}
+				#library {
+					flex: 1;
+				}
+				.filter-tools .section-heading {
+					flex-basis: 100%;
+				}
+				.rule {
+					flex-wrap: wrap;
+				}
+				.rule > input {
+					flex-basis: 50%;
+				}
+				.pager #summary {
+					flex-basis: 100%;
+				}
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					color-scheme: dark;
+					--common-bg-color: #303030;
+					--common-font-color: #e5e5e5;
+					--common-border-color: #4d4d4d;
+					--border: #606060;
+					--muted: #a0a8b5;
+					--bg-color-hover-drop-down-menuItem: #233f59;
+					--bg-color-table-header: #3b3f45;
+					--bg-color-1-table-row: #353535;
+				}
+				#load,
+				#addRule {
+					background: #22364c;
+				}
+				button:disabled {
+					background: #383838;
+				}
+				th {
+					color: #c2ccdb;
+				}
 			}
 		</style>
 	</head>
@@ -302,28 +474,32 @@
 		</div>
 		<section class="filters">
 			<div class="filter-tools">
-				<span data-i18n="筛选条件（全部满足）">筛选条件（全部满足）</span><button id="addRule" data-i18n="添加条件">添加条件</button
+				<h2 class="section-heading" data-i18n="筛选条件（全部满足）">筛选条件（全部满足）</h2>
+				<button id="addRule" data-i18n="添加条件">添加条件</button
 				><label><input id="caseSensitive" type="checkbox" /><span data-i18n="区分大小写">区分大小写</span></label
 				><button id="apply" data-i18n="应用筛选">应用筛选</button><button id="reset" data-i18n="重置筛选">重置筛选</button>
 			</div>
 			<div id="rules"></div>
 			<p id="filterError" role="alert"></p>
 		</section>
-		<div class="selection-tools">
-			<button id="selectFiltered" data-i18n="勾选全部筛选结果">勾选全部筛选结果</button
-			><button id="clearSelection" data-i18n="取消全部勾选">取消全部勾选</button
-			><span class="hint" data-i18n="导出仅包含当前筛选结果中的已勾选项">导出仅包含当前筛选结果中的已勾选项</span>
-		</div>
-		<div class="table-wrap">
-			<table aria-label="器件清单">
-				<thead id="head"></thead>
-				<tbody id="rows"></tbody>
-			</table>
-		</div>
-		<div class="pager">
-			<p id="summary"></p>
-			<button id="previous" data-i18n="上一页">上一页</button><span id="page"></span><button id="next" data-i18n="下一页">下一页</button>
-		</div>
+		<section class="results-panel" aria-labelledby="resultsHeading">
+			<h2 id="resultsHeading" class="section-heading" data-i18n="筛选结果">筛选结果</h2>
+			<div class="selection-tools">
+				<button id="selectFiltered" data-i18n="勾选全部筛选结果">勾选全部筛选结果</button
+				><button id="clearSelection" data-i18n="取消全部勾选">取消全部勾选</button
+				><span class="hint" data-i18n="导出仅包含当前筛选结果中的已勾选项">导出仅包含当前筛选结果中的已勾选项</span>
+			</div>
+			<div class="table-wrap">
+				<table aria-label="器件清单">
+					<thead id="head"></thead>
+					<tbody id="rows"></tbody>
+				</table>
+			</div>
+			<div class="pager">
+				<p id="summary"></p>
+				<button id="previous" data-i18n="上一页">上一页</button><span id="page"></span><button id="next" data-i18n="下一页">下一页</button>
+			</div>
+		</section>
 		<footer>
 			<progress id="progress" hidden></progress>
 			<div class="footer-row">
@@ -331,6 +507,1237 @@
 				<button id="export" class="primary" disabled data-i18n="导出勾选项">导出勾选项</button>
 			</div>
 		</footer>
-		<script src="/iframe/js/device-list-ui.js"></script>
+		<script>
+			'use strict';
+
+			// 页面中的器件数据、输入控件和翻译
+
+			const api = typeof eda !== 'undefined' ? eda : window.parent?.eda;
+
+			/**
+			 * 按 ID 获取器件清单页面元素。
+			 * @param {string} id - 元素 ID。
+			 * @returns {HTMLElement} 页面元素；不存在时为 null。
+			 */
+			const $ = (id) => document.getElementById(id);
+
+			/**
+			 * 使用宿主翻译文案，无国际化服务时替换原文的位置占位符。
+			 * @param {string} key - 翻译键。
+			 * @param {unknown[]} args - 按位置填充的参数。
+			 * @returns {string} 格式化后的文案。
+			 */
+			const t = (key, ...args) =>
+				api?.sys_I18n
+					? api.sys_I18n.text(key, undefined, undefined, ...args)
+					: key.replace(
+							/\$\{(\d+)\}/g,
+							/**
+							 * 将正则匹配的位置占位符替换为对应参数。
+							 * @param {string} _ - 完整占位符匹配。
+							 * @param {string} i - 从一开始的位置编号。
+							 * @returns {unknown} 对应参数值。
+							 */
+							(_, i) => args[i - 1],
+						);
+
+			const state = { headers: [], rows: [], visible: [], selected: new Set(), page: 0, busy: false, dirty: false, sorting: null };
+
+			const pageSize = 100;
+
+			let rules = [],
+				worker,
+				timer,
+				pendingReject;
+
+			let activeMenu;
+
+			let libraryUuid = '';
+
+			// 用户操作：读取、筛选与导出
+
+			/**
+			 * 终止筛选 Worker、清除超时并拒绝尚未完成的筛选。
+			 */
+			function cancelDeviceFilter() {
+				if (worker) worker.terminate();
+				worker = null;
+				clearTimeout(timer);
+				if (pendingReject) {
+					pendingReject(new Error(t('筛选已取消')));
+					pendingReject = null;
+				}
+			}
+
+			/**
+			 * 读取、筛选或导出期间禁用清单操作按钮并显示进度条；操作结束后恢复表格。
+			 * @param {boolean} value - 是否正在读取、筛选或导出。
+			 */
+			function setDeviceListBusy(value) {
+				state.busy = value;
+				closeDeviceListDropdown();
+				document.querySelectorAll('.toolbar button, .filters button, .filters input').forEach(
+					/**
+					 * 按当前忙碌状态设置工具栏或筛选控件可用性。
+					 * @param {HTMLElement} el - 受忙碌状态控制的控件。
+					 */
+					(el) => {
+						el.disabled = value;
+					},
+				);
+				$('load').disabled = value || !libraryUuid;
+				$('progress').hidden = !value;
+				if (value) $('progress').removeAttribute('value');
+				renderDeviceTable();
+			}
+
+			/**
+			 * 在可终止 Worker 中执行筛选，成功后更新可见行，失败时保留待应用状态。
+			 */
+			async function applyDeviceFilters() {
+				if (state.busy) return;
+				setDeviceListBusy(true);
+				$('filterError').textContent = '';
+				$('messageBar').textContent = t('正在筛选…');
+				try {
+					const indices = await new Promise(
+						/**
+						 * 创建筛选 Worker 并注册消息、失败与超时回调。
+						 * @param {Function} resolve - 筛选成功回调。
+						 * @param {Function} reject - 筛选失败回调。
+						 */
+						(resolve, reject) => {
+							pendingReject = reject;
+							const source = `const filterIndices = ${deviceListModel.filterIndices.toString()}; onmessage = ({data}) => { try { postMessage({indices:filterIndices(data.rows,data.rules,data.caseSensitive)}); } catch(error) { postMessage({error:error.message}); } };`;
+							const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+							try {
+								worker = new Worker(url);
+							} finally {
+								URL.revokeObjectURL(url);
+							}
+							/**
+							 * 根据 Worker 消息返回筛选下标或传播错误。
+							 * @param {MessageEvent} event - 包含 indices 或 error 的消息事件。
+							 */
+							const receiveDeviceFilterResult = ({ data }) => {
+								if (data.error) reject(new Error(data.error));
+								else resolve(data.indices);
+							};
+							worker.onmessage = receiveDeviceFilterResult;
+							/**
+							 * 在 Worker 运行错误时拒绝当前筛选。
+							 */
+							const rejectFailedDeviceFilter = () => {
+								reject(new Error(t('筛选执行失败')));
+							};
+							worker.onerror = rejectFailedDeviceFilter;
+							timer = setTimeout(
+								/**
+								 * 在五秒超时后拒绝当前筛选，触发资源清理。
+								 */
+								() => {
+									reject(new Error(t('筛选耗时过长，请缩小数据范围')));
+								},
+								5000,
+							);
+							worker.postMessage({ rows: state.rows, rules, caseSensitive: $('caseSensitive').checked });
+						},
+					);
+					state.visible = indices;
+					state.page = 0;
+					state.dirty = false;
+					sortVisibleDevices();
+					$('messageBar').textContent = t('筛选完成，请勾选需要导出的器件');
+				} catch (error) {
+					state.dirty = true;
+					$('filterError').textContent = t('筛选未应用：${1}', error.message);
+				} finally {
+					pendingReject = null;
+					cancelDeviceFilter();
+					setDeviceListBusy(false);
+				}
+			}
+
+			/**
+			 * 重建默认器件筛选条件，恢复全部可见行并保留现有排序。
+			 */
+			function resetDeviceFilters() {
+				closeDeviceListDropdown();
+				rules = [];
+				$('rules').replaceChildren();
+				$('caseSensitive').checked = false;
+				addDeviceFilterRow();
+				state.visible = state.rows.map(
+					/**
+					 * 将数据行映射为原始下标，恢复全部可见行。
+					 * @param {unknown[]} _ - 未使用的行内容。
+					 * @param {number} i - 行在原数组中的下标。
+					 * @returns {number} 当前行下标。
+					 */
+					(_, i) => i,
+				);
+				state.page = 0;
+				state.dirty = false;
+				sortVisibleDevices();
+				$('filterError').textContent = '';
+				renderDeviceTable();
+			}
+
+			/**
+			 * 点击“新增条件”后添加一行器件筛选条件，并提示重新应用筛选。
+			 */
+			const appendDeviceFilterRow = () => {
+				addDeviceFilterRow();
+				markDeviceFiltersChanged();
+			};
+
+			/**
+			 * 切换到上一页并刷新表格。
+			 */
+			const showPreviousDevicePage = () => {
+				state.page--;
+				renderDeviceTable();
+			};
+
+			/**
+			 * 切换到下一页并刷新表格。
+			 */
+			const showNextDevicePage = () => {
+				state.page++;
+				renderDeviceTable();
+			};
+
+			/**
+			 * 勾选全部筛选结果并刷新表格。
+			 */
+			const selectFilteredDevices = () => {
+				for (const id of state.visible) state.selected.add(id);
+				renderDeviceTable();
+			};
+
+			/**
+			 * 清空所有勾选并刷新表格。
+			 */
+			const clearSelectedDevices = () => {
+				state.selected.clear();
+				renderDeviceTable();
+			};
+
+			/**
+			 * 读取所选库并生成表格，读取期间禁用操作，结束后恢复。
+			 */
+			const readDeviceList = async () => {
+				if (!libraryUuid || state.busy) return;
+				state.rows = [];
+				state.headers = [];
+				state.visible = [];
+				state.selected.clear();
+				state.sorting = null;
+				resetDeviceFilters();
+				setDeviceListBusy(true);
+				try {
+					const result = await deviceListSource.createSource(api).load(
+						libraryUuid,
+						/**
+						 * 根据读取或建表阶段更新进度和状态文案。
+						 * @param {number} loaded - 已处理器件数量。
+						 * @param {number} total - 总数量，未知时不显示百分比。
+						 * @param {boolean} building - 是否处于建表阶段。
+						 */
+						(loaded, total, building) => {
+							if (total > 0) {
+								$('progress').max = total;
+								$('progress').value = loaded;
+							} else $('progress').removeAttribute('value');
+							$('messageBar').textContent = building ? t('正在建表 ${1}/${2}', loaded, total) : t('已读取 ${1} 项', loaded);
+						},
+					);
+					state.headers = result.headers;
+					state.rows = result.rows;
+					resetDeviceFilters();
+					$('messageBar').textContent = t(result.rows.length ? '建表完成，请筛选并勾选导出' : 'No devices in this library');
+				} catch (error) {
+					$('messageBar').textContent = t('读取失败：${1}', error.message);
+				} finally {
+					setDeviceListBusy(false);
+				}
+			};
+
+			/**
+			 * 只导出筛选结果中已勾选的行，每五千项生成一个 Excel 文件。
+			 */
+			const exportSelectedDevices = async () => {
+				if (state.busy || state.dirty) return;
+				const selected = deviceListModel.selectedVisible(state.visible, state.selected);
+				if (!selected.length) return;
+				setDeviceListBusy(true);
+				try {
+					let files = 0;
+					for (let offset = 0; offset < selected.length; offset += 5000) {
+						const ids = selected.slice(offset, offset + 5000);
+						$('messageBar').textContent = t('正在生成清单 ${1}/${2}', offset + ids.length, selected.length);
+						await new Promise(
+							/**
+							 * 在生成下一份 Excel 前让出事件循环。
+							 * @param {Function} resolve - 继续导出的 Promise 回调。
+							 * @returns {number} 新定时器标识。
+							 */
+							(resolve) => setTimeout(resolve, 0),
+						);
+						const sheet = XLSX.utils.aoa_to_sheet([
+							state.headers,
+							...ids.map(
+								/**
+								 * 按原始下标取出待写入 Excel 的行。
+								 * @param {number} id - 已勾选且当前可见的行下标。
+								 * @returns {unknown[]} 原始单元格值。
+								 */
+								(id) => state.rows[id],
+							),
+						]);
+						const book = XLSX.utils.book_new();
+						XLSX.utils.book_append_sheet(book, sheet, 'DeviceList');
+						const bytes = XLSX.write(book, { bookType: 'xlsx', type: 'array' });
+						const file = new File([bytes], `DeviceList_${new Date().toISOString().slice(0, 10)}_part${++files}.xlsx`, {
+							type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+						});
+						await api.sys_FileSystem.saveFile(file);
+						$('progress').max = selected.length;
+						$('progress').value = offset + ids.length;
+					}
+					$('messageBar').textContent = t('已生成 ${1} 项、${2} 个文件，请确认保存结果', selected.length, files);
+				} catch (error) {
+					$('messageBar').textContent = t('Export error: ${1}', error.message);
+				} finally {
+					setDeviceListBusy(false);
+				}
+			};
+
+			/**
+			 * 读取个人、工程、收藏和团队库，将去重后的库名称显示在“导出库所属”下拉框中；读取失败时在消息栏显示原因。
+			 */
+			async function loadLibrarySelector() {
+				try {
+					const [others, personal, project, favorites] = await Promise.all([
+						api.lib_LibrariesList.getAllLibrariesList(),
+						api.lib_LibrariesList.getPersonalLibraryUuid(),
+						api.lib_LibrariesList.getProjectLibraryUuid(),
+						api.lib_LibrariesList.getFavoriteLibraryUuid(),
+					]);
+					const libraries = [
+						{ uuid: personal, name: t('Personal') },
+						{ uuid: project, name: t('Project') },
+						{ uuid: favorites, name: t('Favorites') },
+						...(others || []),
+					].filter(
+						/**
+						 * 剔除无 UUID 的库并仅保留同 UUID 的首个库。
+						 * @param {object} lib - 当前库对象。
+						 * @param {number} i - 当前库下标。
+						 * @param {object[]} all - 待去重的完整库列表。
+						 * @returns {boolean} 是否保留该库。
+						 */
+						(lib, i, all) =>
+							lib.uuid &&
+							all.findIndex(
+								/**
+								 * 寻找与当前库具有相同 UUID 的项。
+								 * @param {object} item - 待比较的库。
+								 * @returns {boolean} UUID 是否一致。
+								 */
+								(item) => item.uuid === lib.uuid,
+							) === i,
+					);
+					$('library').append(
+						createDeviceListDropdown(
+							[
+								{ value: '', label: t('Please select a library first') },
+								...libraries.map(
+									/**
+									 * 将库信息转换为下拉选项。
+									 * @param {object} lib - 含 UUID 和名称的库。
+									 * @returns {object} 选项值与库名。
+									 */
+									(lib) => ({ value: lib.uuid, label: lib.name }),
+								),
+							],
+							'',
+							/**
+							 * 切换目标库，清空旧清单与勾选并恢复读取入口。
+							 * @param {string} value - 新选中的库 UUID。
+							 */
+							(value) => {
+								libraryUuid = value;
+								state.rows = [];
+								state.headers = [];
+								state.selected.clear();
+								state.sorting = null;
+								resetDeviceFilters();
+								$('load').disabled = !value;
+								$('messageBar').textContent = t('请选择库并点击“读取”');
+							},
+							t('Export library:'),
+						),
+					);
+				} catch (error) {
+					$('messageBar').textContent = t('读取失败：${1}', error.message);
+				}
+			}
+
+			// 器件筛选条件的编辑
+
+			/**
+			 * 用户修改器件清单的筛选条件后，显示“筛选条件已修改，请应用筛选”，并禁用依赖筛选结果的导出和勾选按钮。
+			 */
+			function markDeviceFiltersChanged() {
+				state.dirty = true;
+				$('filterError').textContent = t('筛选条件已修改，请应用筛选');
+				updateDeviceListButtons();
+			}
+
+			/**
+			 * 在器件清单中新增一行筛选条件，让用户选择器件属性、匹配方式并输入要查找的文字。
+			 */
+			function addDeviceFilterRow() {
+				const rule = { field: -1, mode: 'contains', value: '' };
+				const row = document.createElement('div');
+				row.className = 'rule';
+				appendDeviceFilterSelectors(rule, row);
+				const input = document.createElement('input');
+				input.type = 'text';
+				input.placeholder = t('输入要筛选的文本');
+				input.setAttribute('aria-label', t('筛选值'));
+				/**
+				 * 将输入框文字保存为这一条器件筛选条件的匹配文字，并提示用户重新应用筛选。
+				 */
+				const changeDeviceFilterText = () => {
+					rule.value = input.value;
+					markDeviceFiltersChanged();
+				};
+				input.oninput = changeDeviceFilterText;
+				/**
+				 * 空闲时响应 Enter 键，开始应用当前筛选。
+				 * @param {KeyboardEvent} e - 筛选输入框的按键事件。
+				 */
+				const applyDeviceFilterOnEnter = (e) => {
+					if (e.key === 'Enter' && !state.busy) applyDeviceFilters();
+				};
+				input.onkeydown = applyDeviceFilterOnEnter;
+				const remove = document.createElement('button');
+				remove.className = 'remove';
+				remove.textContent = t('删除');
+				remove.setAttribute('aria-label', t('删除'));
+				remove.title = t('删除');
+				/**
+				 * 删除这一行器件筛选条件，并提示用户重新应用筛选。
+				 */
+				const removeDeviceFilterRow = () => {
+					rules = rules.filter(
+						/**
+						 * 保留当前删除目标以外的器件筛选条件。
+						 * @param {object} item - 待比较的器件筛选条件对象。
+						 * @returns {boolean} 是否保留该器件筛选条件。
+						 */
+						(item) => item !== rule,
+					);
+					row.remove();
+					markDeviceFiltersChanged();
+				};
+				remove.onclick = removeDeviceFilterRow;
+				row.append(input, remove);
+				$('rules').append(row);
+				rules.push(rule);
+			}
+
+			/**
+			 * 在这一行器件筛选条件中显示“筛选字段”和“匹配方式”两个下拉框。
+			 * @param {object} rule - 接收用户选择的器件筛选条件。
+			 * @param {HTMLElement} row - 器件筛选条件行容器。
+			 */
+			function appendDeviceFilterSelectors(rule, row) {
+				row.append(
+					createDeviceListDropdown(
+						[
+							{ value: -1, label: t('全部字段') },
+							...state.headers.map(
+								/**
+								 * 将清单表头转为字段选择选项。
+								 * @param {string} name - 原始字段名。
+								 * @param {number} value - 字段下标。
+								 * @returns {object} 字段下标及翻译后的标签。
+								 */
+								(name, value) => ({ value, label: t(name) }),
+							),
+						],
+						-1,
+						/**
+						 * 将用户选择的器件属性列保存到这一条筛选条件，并提示重新应用筛选。
+						 * @param {number} value - 新字段下标，负一代表全部字段。
+						 */
+						(value) => {
+							rule.field = value;
+							markDeviceFiltersChanged();
+						},
+						t('筛选字段'),
+					),
+				);
+				row.append(
+					createDeviceListDropdown(
+						['contains', 'equals', 'excludes'].map(
+							/**
+							 * 把三种匹配模式映射为用户可读的选项。
+							 * @param {string} value - 匹配模式标识。
+							 * @param {number} index - 模式在固定列表中的下标。
+							 * @returns {object} 模式值与翻译标签。
+							 */
+							(value, index) => ({
+								value,
+								label: t(['包含', '完全相等', '不包含'][index]),
+							}),
+						),
+						'contains',
+						/**
+						 * 保存这一条器件筛选条件的“包含”“完全相等”或“不包含”匹配方式，并提示重新应用筛选。
+						 * @param {string} value - 包含、相等或不包含模式标识。
+						 */
+						(value) => {
+							rule.mode = value;
+							markDeviceFiltersChanged();
+						},
+						t('匹配方式'),
+					),
+				);
+			}
+
+			// 器件表格的勾选、排序和翻页
+
+			/**
+			 * 显示器件总数、筛选数量和勾选数量，并据此更新导出、勾选和翻页按钮。
+			 */
+			function updateDeviceListButtons() {
+				const count = deviceListModel.selectedVisible(state.visible, state.selected).length;
+				$('summary').textContent = t(
+					'共 ${1} 项 · 筛选 ${2} 项 · 当前已选 ${3} 项 · 筛选外已选 ${4} 项',
+					state.rows.length,
+					state.visible.length,
+					count,
+					state.selected.size - count,
+				);
+				$('export').disabled = state.busy || state.dirty || count === 0;
+				$('selectFiltered').disabled = state.busy || state.dirty || !state.visible.length;
+				$('clearSelection').disabled = state.busy || !state.selected.size;
+				$('previous').disabled = state.busy || state.page === 0;
+				$('next').disabled = state.busy || (state.page + 1) * pageSize >= state.visible.length;
+				$('page').textContent = `${state.visible.length ? state.page + 1 : 0} / ${Math.ceil(state.visible.length / pageSize)}`;
+			}
+
+			/**
+			 * 渲染当前页的表头、勾选状态与数据行，并刷新汇总。
+			 */
+			function renderDeviceTable() {
+				$('head').replaceChildren();
+				$('rows').replaceChildren();
+				const indices = state.visible.slice(state.page * pageSize, (state.page + 1) * pageSize);
+				const tr = buildTableHeader(indices);
+				$('head').append(tr);
+				appendTableRows(indices);
+				if (!indices.length) {
+					const row = document.createElement('tr'),
+						td = document.createElement('td');
+					td.colSpan = state.headers.length ? state.headers.length + 1 : 6;
+					td.className = 'empty';
+					td.textContent = t(state.rows.length ? '没有符合筛选条件的器件' : '请选择库并点击“读取”');
+					row.append(td);
+					$('rows').append(row);
+				}
+				updateDeviceListButtons();
+			}
+
+			/**
+			 * 按选中的列和方向排序可见下标，不改变原始数据行。
+			 */
+			function sortVisibleDevices() {
+				if (state.sorting) {
+					const { column, direction } = state.sorting;
+					state.visible.sort(
+						/**
+						 * 对两行指定列执行支持数字的本地化文本排序。
+						 * @param {number} a - 第一行的原始下标。
+						 * @param {number} b - 第二行的原始下标。
+						 * @returns {number} 按当前方向修正的比较结果。
+						 */
+						(a, b) =>
+							direction *
+							String(state.rows[a][column] ?? '').localeCompare(String(state.rows[b][column] ?? ''), undefined, { numeric: true }),
+					);
+				}
+			}
+
+			/**
+			 * 创建本页全选框和可切换排序的列标题。
+			 * @param {number[]} indices - 当前页原始行下标。
+			 * @returns {HTMLTableRowElement} 尚未挂载的表头行。
+			 */
+			function buildTableHeader(indices) {
+				const tr = document.createElement('tr'),
+					cell = document.createElement('th'),
+					check = document.createElement('input');
+				check.type = 'checkbox';
+				check.setAttribute('aria-label', t('勾选本页'));
+				const selected = indices.filter(
+					/**
+					 * 判断当前页的一行是否被选中，用于全选和半选状态。
+					 * @param {number} id - 原始行下标。
+					 * @returns {boolean} 该行是否已勾选。
+					 */
+					(id) => state.selected.has(id),
+				).length;
+				check.checked = indices.length > 0 && selected === indices.length;
+				check.indeterminate = selected > 0 && selected < indices.length;
+				check.disabled = state.busy || state.dirty || !indices.length;
+				/**
+				 * 同步本页全选框状态到当前页的全部器件。
+				 */
+				const selectCurrentPage = () => {
+					for (const id of indices) check.checked ? state.selected.add(id) : state.selected.delete(id);
+					renderDeviceTable();
+				};
+				check.onchange = selectCurrentPage;
+				cell.append(check);
+				tr.append(cell);
+				if (!state.headers.length) {
+					check.disabled = true;
+					for (const label of ['序号', '器件名称', '封装', '所属库', '描述']) {
+						const placeholder = document.createElement('th');
+						placeholder.textContent = t(label);
+						tr.append(placeholder);
+					}
+					return tr;
+				}
+				state.headers.forEach(
+					/**
+					 * 创建可排序的列标题，并绑定排序方向切换。
+					 * @param {string} name - 原始字段名。
+					 * @param {number} column - 列下标。
+					 */
+					(name, column) => {
+						const th = document.createElement('th'),
+							button = document.createElement('button');
+						button.textContent = t(name) + (state.sorting?.column === column ? (state.sorting.direction === 1 ? ' ↑' : ' ↓') : '');
+						button.disabled = state.busy;
+						/**
+						 * 切换当前列的排序方向，回到第一页并重绘。
+						 */
+						const sortDeviceColumn = () => {
+							state.sorting = { column, direction: state.sorting?.column === column ? -state.sorting.direction : 1 };
+							sortVisibleDevices();
+							state.page = 0;
+							renderDeviceTable();
+						};
+						button.onclick = sortDeviceColumn;
+						th.append(button);
+						tr.append(th);
+					},
+				);
+				return tr;
+			}
+
+			/**
+			 * 渲染当前页的单行勾选框和单元格内容。
+			 * @param {number[]} indices - 当前页原始行下标。
+			 */
+			function appendTableRows(indices) {
+				for (const id of indices) {
+					const row = document.createElement('tr');
+					row.className = state.selected.has(id) ? 'selected' : '';
+					const td = document.createElement('td'),
+						input = document.createElement('input');
+					input.type = 'checkbox';
+					input.checked = state.selected.has(id);
+					input.disabled = state.busy || state.dirty;
+					input.setAttribute('aria-label', t('选择 ${1}', String(state.rows[id][0] || id + 1)));
+					/**
+					 * 同步单行复选框到选中集合并重绘表格。
+					 */
+					const selectDeviceRow = () => {
+						input.checked ? state.selected.add(id) : state.selected.delete(id);
+						renderDeviceTable();
+					};
+					input.onchange = selectDeviceRow;
+					td.append(input);
+					row.append(td);
+					for (const value of state.rows[id]) {
+						const td = document.createElement('td');
+						td.textContent = String(value ?? '');
+						td.title = td.textContent;
+						row.append(td);
+					}
+					$('rows').append(row);
+				}
+			}
+
+			// 库和器件属性的下拉菜单
+
+			/**
+			 * 关闭当前展开的菜单并清除触发按钮的展开状态。
+			 */
+			function closeDeviceListDropdown() {
+				if (activeMenu) {
+					activeMenu.hidden = true;
+					activeMenu.trigger.setAttribute('aria-expanded', 'false');
+					activeMenu = null;
+				}
+			}
+
+			/**
+			 * 创建带键盘选择和视口定位的下拉控件。
+			 * @param {object[]} options - 值与显示文字组成的选项。
+			 * @param {unknown} initial - 初始选中值。
+			 * @param {Function} onChange - 用户选择后接收新值的回调。
+			 * @param {string} label - 无障碍控件名称。
+			 * @returns {HTMLElement} 包含触发按钮与选项菜单的容器。
+			 */
+			function createDeviceListDropdown(options, initial, onChange, label) {
+				const root = document.createElement('div');
+				root.className = 'dropdown';
+				const trigger = document.createElement('button');
+				trigger.className = 'dropdown-trigger';
+				trigger.type = 'button';
+				trigger.setAttribute('aria-label', label);
+				trigger.setAttribute('aria-expanded', 'false');
+				trigger.setAttribute('aria-haspopup', 'listbox');
+				const menu = document.createElement('div');
+				menu.className = 'dropdown-options';
+				menu.hidden = true;
+				menu.trigger = trigger;
+				menu.setAttribute('role', 'listbox');
+				let current = initial;
+				/**
+				 * 将当前选项文字同步到下拉触发按钮。
+				 */
+				function update() {
+					trigger.textContent =
+						options.find(
+							/**
+							 * 寻找与当前选中值严格相等的选项。
+							 * @param {object} option - 选项值与标签。
+							 * @returns {boolean} 是否为当前选项。
+							 */
+							(option) => option.value === current,
+						)?.label || '—';
+				}
+				for (const option of options) {
+					const button = document.createElement('button');
+					button.textContent = option.label;
+					button.type = 'button';
+					button.setAttribute('role', 'option');
+					/**
+					 * 选择当前按钮对应选项，关闭菜单并通知业务层。
+					 */
+					const chooseDropdownOption = () => {
+						current = option.value;
+						update();
+						closeDeviceListDropdown();
+						trigger.focus();
+						onChange(current);
+					};
+					button.onclick = chooseDropdownOption;
+					/**
+					 * 按上下方向键在相邻选项间移动焦点。
+					 * @param {KeyboardEvent} e - 选项按钮上的按键事件。
+					 */
+					const moveDropdownFocus = (e) => {
+						if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+							e.preventDefault();
+							(e.key === 'ArrowDown' ? button.nextElementSibling : button.previousElementSibling)?.focus();
+						}
+					};
+					button.onkeydown = moveDropdownFocus;
+					menu.append(button);
+				}
+				/**
+				 * 切换菜单展开状态，根据按钮位置和视口剩余高度定位菜单。
+				 */
+				const toggleDeviceListDropdown = () => {
+					if (activeMenu === menu) {
+						closeDeviceListDropdown();
+						return;
+					}
+					closeDeviceListDropdown();
+					const rect = trigger.getBoundingClientRect();
+					menu.style.left = rect.left + 'px';
+					menu.style.top = rect.bottom + 'px';
+					menu.style.minWidth = rect.width + 'px';
+					menu.style.maxHeight = Math.max(48, Math.min(220, innerHeight - rect.bottom - 8)) + 'px';
+					menu.hidden = false;
+					activeMenu = menu;
+					trigger.setAttribute('aria-expanded', 'true');
+					menu.querySelector('button')?.focus();
+				};
+				trigger.onclick = toggleDeviceListDropdown;
+				root.append(trigger, menu);
+				update();
+				return root;
+			}
+
+			// 从库记录整理清单数据
+
+			('use strict');
+			{
+				const REST_PAGE_SIZE = 5000;
+				const LOCAL_PAGE_SIZE = 300;
+				const SYMBOL_TYPE_COMPONENT = 2;
+				const CHUNK_SIZE = 5000;
+				const EXCLUDED_ATTRIBUTE_KEYS = new Set([
+					'3D Model Title',
+					'Add into BOM',
+					'Convert to PCB',
+					'Device',
+					'Primary Category',
+					'Secondary Category',
+					'Part Number',
+					'Designator',
+					'Name',
+					'Manufacturer',
+					'Manufacturer Part',
+					'Supplier',
+					'Supplier Part',
+					'Value',
+					'Datasheet',
+					'Description',
+					'3D Model',
+					'3D Model Transform',
+					'Comment',
+					'Footprint',
+					'LCSC Part Name',
+					'Supplier Footprint',
+					'Symbol',
+				]);
+				const baseHeaders = [
+					'Device',
+					'Symbol',
+					'Footprint',
+					'3D Model',
+					'Primary Category',
+					'Secondary Category',
+					'Add into BOM',
+					'Convert to PCB',
+					'Designator',
+					'Name',
+					'Manufacturer',
+					'Manufacturer Part',
+					'Supplier',
+					'Supplier Part',
+					'Part Number',
+					'Value',
+					'Datasheet',
+					'Description',
+				];
+				class DeviceListSource {
+					/**
+					 * 创建独立的数据读取器与分类名称缓存。
+					 * @param {object} api - 当前页面的 EDA SDK 对象。
+					 */
+					constructor(api) {
+						this.api = api;
+						this.classCache = new Map();
+					}
+					/**
+					 * 统一服务端 attributes 与本地 otherProperty，并补入器件基础字段。
+					 * @param {object} dev - 来自 SDK 或既有服务端读取流程的器件。
+					 * @returns {object} 保留非空属性的键值表。
+					 */
+					toAttributeBag(dev) {
+						var bag = {};
+						var p = dev.attributes || dev.otherProperty || {};
+						for (var k in p) {
+							if (Object.prototype.hasOwnProperty.call(p, k) && p[k] !== undefined && p[k] !== null) {
+								bag[k] = p[k];
+							}
+						}
+						/**
+						 * 仅在原属性不存在时补入非空基础字段，不覆盖库内自定义值。
+						 * @param {string} key - 属性名称。
+						 * @param {unknown} value - 基础字段值。
+						 */
+						function fill(key, value) {
+							if (bag[key] === undefined && value !== undefined && value !== null && value !== '') bag[key] = value;
+						}
+						fill('Manufacturer', dev.manufacturer);
+						fill('Manufacturer Part', dev.manufacturerId);
+						fill('Supplier', dev.supplier);
+						fill('Supplier Part', dev.supplierId);
+						fill('Description', dev.description);
+						fill('3D Model Title', dev.model3DName);
+						return bag;
+					}
+					/**
+					 * 按关联对象、关联信息、扁平名称的优先级解析文档名称。
+					 * @param {object} obj - 关联符号或封装对象，可为空。
+					 * @param {object} info - 关联信息对象，可为空。
+					 * @param {string} flat - 本地接口提供的扁平名称。
+					 * @returns {string} 关联文档名；找不到时为空字符串。
+					 */
+					relatedName(obj, info, flat) {
+						if (obj && (obj.display_title || obj.name || obj.title)) return obj.display_title || obj.name || obj.title;
+						if (info && (info.display_title || info.name || info.title)) return info.display_title || info.name || info.title;
+						return flat || '';
+					}
+					/**
+					 * 从标签对象或标签数组的第一项读取名称。
+					 * @param {object} tag - 标签对象或数组，可为空。
+					 * @returns {string} 标签名称或空字符串。
+					 */
+					tagName(tag) {
+						if (!tag) return '';
+						if (Array.isArray(tag)) return tag.length ? tag[0].name || tag[0].display_title || '' : '';
+						return tag.name || tag.display_title || '';
+					}
+					/**
+					 * 优先读取器件标签，否则通过分类索引解析名称并缓存结果。
+					 * @param {object} dev - 含标签或分类索引的器件。
+					 * @returns {Promise<object>} 一级与二级分类名称；解析失败时返回空名称。
+					 */
+					async resolveCategories(dev) {
+						var fromTags = {
+							primary: this.tagName(dev.tags && dev.tags.parent_tag),
+							secondary: this.tagName(dev.tags && dev.tags.child_tag),
+						};
+						if (fromTags.primary || fromTags.secondary) return fromTags;
+
+						var classification = dev.classification;
+						if (Array.isArray(classification)) return { primary: classification[0] || '', secondary: classification[1] || '' };
+						if (!classification || !classification.primaryClassificationUuid) return { primary: '', secondary: '' };
+						var key = [
+							classification.libraryUuid,
+							classification.libraryType,
+							classification.primaryClassificationUuid,
+							classification.secondaryClassificationUuid,
+						].join('|');
+						if (!this.classCache.has(key)) {
+							var value = { primary: '', secondary: '' };
+							try {
+								var names = await this.api.lib_Classification.getNameByIndex(classification);
+								if (names) {
+									value = {
+										primary: names.primaryClassificationName || '',
+										secondary: names.secondaryClassificationName || '',
+									};
+								}
+							} catch (e) {
+								console.error('分类名称解析失败:', classification, e);
+							}
+							this.classCache.set(key, value);
+						}
+						return this.classCache.get(key);
+					}
+					/**
+					 * 沿用服务端分页读取路径，检测重复页并报告已读取数量。
+					 * @param {string} libUuid - 目标库 UUID。
+					 * @param {Function} onProgress - 每页读取完成后的可选进度回调。
+					 * @returns {Promise<object[]>} 全部器件；HTTP 或分页异常时拒绝。
+					 */
+					async fetchViaRest(libUuid, onProgress) {
+						var all = [];
+						var page = 1;
+						const seen = new Set();
+						while (true) {
+							var url =
+								window.location.origin +
+								'/api/v2/devices?uid=' +
+								encodeURIComponent(libUuid) +
+								'&page=' +
+								page +
+								'&pageSize=' +
+								REST_PAGE_SIZE;
+							var res = await fetch(url);
+							if (!res.ok) throw new Error('HTTP ' + res.status);
+							var data = await res.json();
+							var result = data && data.result;
+							var lists = (result && result.lists) || [];
+							if (!Array.isArray(lists)) throw new Error('Invalid device list response');
+							if (!lists.length) break;
+							const signature = JSON.stringify(lists);
+							if (seen.has(signature)) throw new Error('Device list pagination did not advance');
+							seen.add(signature);
+							all.push.apply(all, lists);
+							if (onProgress) onProgress(all.length, result && result.count);
+							var total = result && result.count;
+							if (total && all.length >= total) break;
+							if (!total && lists.length < REST_PAGE_SIZE) break;
+							page++;
+						}
+						return all;
+					}
+					/**
+					 * 通过正式本地器件搜索接口逐页读取，检测重复页。
+					 * @param {string} libUuid - 目标库 UUID。
+					 * @param {Function} onProgress - 每页读取完成后的可选进度回调。
+					 * @returns {Promise<object[]>} 本地库的全部器件；分页异常时拒绝。
+					 */
+					async fetchViaLocal(libUuid, onProgress) {
+						var all = [];
+						var page = 1;
+						const seen = new Set();
+						while (true) {
+							var devs = await this.api.lib_Device.search('', libUuid, undefined, SYMBOL_TYPE_COMPONENT, LOCAL_PAGE_SIZE, page);
+							if (!devs || devs.length === 0) break;
+							const signature = JSON.stringify(devs);
+							if (seen.has(signature)) throw new Error('Device list pagination did not advance');
+							seen.add(signature);
+							all.push.apply(all, devs);
+							if (onProgress) onProgress(all.length, null);
+							if (devs.length < LOCAL_PAGE_SIZE) break;
+							page++;
+						}
+						return all;
+					}
+					/**
+					 * 把一个器件映射为固定字段和自定义属性组成的清单行。
+					 * @param {object} item - 待转换器件。
+					 * @param {string[]} extraAttributeNames - 已排序的自定义属性名称。
+					 * @returns {Promise<unknown[]>} 与表头顺序一致的单元格值。
+					 */
+					async buildRow(item, extraAttributeNames) {
+						const attrs = this.toAttributeBag(item);
+						const categories = await this.resolveCategories(item);
+						/**
+						 * 优先取属性表中的非空值，否则返回基础字段或空文本。
+						 * @param {string} key - 属性键。
+						 * @param {unknown} fallback - 基础字段备用值。
+						 * @returns {unknown} 选中的属性值。
+						 */
+						const pick = (key, fallback) => (attrs[key] !== undefined && attrs[key] !== null ? attrs[key] : fallback || '');
+						const supplierPart = pick('Supplier Part', item.supplierId);
+
+						const baseValues = [
+							item.display_title || item.name || '',
+							this.relatedName(item.symbol, item.symbol_info, item.symbolName),
+							this.relatedName(item.footprint, item.footprint_info, item.footprintName),
+							pick('3D Model Title', this.relatedName(item.model3D, null, item.model3DName)),
+							categories.primary,
+							categories.secondary,
+							pick('Add into BOM'),
+							pick('Convert to PCB'),
+							pick('Designator'),
+							pick('Name'),
+							pick('Manufacturer', item.manufacturer),
+							pick('Manufacturer Part', item.manufacturerId),
+							pick('Supplier', item.supplier),
+							supplierPart,
+							pick('Part Number'),
+							pick('Value'),
+							pick('Datasheet'),
+							pick('Description', item.description),
+						];
+
+						const extraValues = extraAttributeNames.map(
+							/**
+							 * 将自定义属性归一化为文本；对象以 JSON 保留结构。
+							 * @param {string} key - 自定义属性名称。
+							 * @returns {string} 单元格文本，缺失属性为空字符串。
+							 */
+							(key) => {
+								const value = attrs[key];
+								if (value === undefined || value === null) return '';
+								return typeof value === 'object' ? JSON.stringify(value) : String(value);
+							},
+						);
+
+						return [...baseValues, ...extraValues];
+					}
+					/**
+					 * 读取指定库并构建表头和清单行，分阶段回报读取与建表进度。
+					 * @param {string} libraryUuid - 目标库 UUID。
+					 * @param {Function} onProgress - 接收数量、总数和建表阶段标记的回调。
+					 * @returns {Promise<object>} 包含 headers 与 rows 的完整清单。
+					 */
+					async load(libraryUuid, onProgress) {
+						this.classCache.clear();
+						let devices;
+						try {
+							devices = await this.fetchViaRest(libraryUuid, onProgress);
+						} catch {
+							devices = [];
+						}
+						if (!devices.length) devices = await this.fetchViaLocal(libraryUuid, onProgress);
+						const extras = new Set();
+						for (const device of devices)
+							for (const key of Object.keys(this.toAttributeBag(device))) if (!EXCLUDED_ATTRIBUTE_KEYS.has(key)) extras.add(key);
+						const extraNames = [...extras].sort();
+						const rows = [];
+						for (let i = 0; i < devices.length; i++) {
+							rows.push(await this.buildRow(devices[i], extraNames));
+							if (i % 100 === 0 || i === devices.length - 1) {
+								onProgress(i + 1, devices.length, true);
+								await new Promise(
+									/**
+									 * 安排下一个任务继续建表，给界面让出执行时间。
+									 * @param {Function} resolve - 继续建表的 Promise 回调。
+									 * @returns {number} 创建的定时器标识。
+									 */
+									(resolve) => setTimeout(resolve, 0),
+								);
+							}
+						}
+						return { headers: [...baseHeaders, ...extraNames], rows };
+					}
+				}
+				/**
+				 * 创建独立分类缓存的数据源，保持 createSource 公共入口不变。
+				 * @param {object} api - 当前页面的 EDA SDK 对象。
+				 * @returns {DeviceListSource} 新的数据读取器实例。
+				 */
+				function createSource(api) {
+					return new DeviceListSource(api);
+				}
+				globalThis.deviceListSource = { createSource };
+			}
+
+			// 计算筛选结果和可导出行
+
+			('use strict');
+			{
+				const root = globalThis;
+				// Kept self-contained so filtering can run in a terminable worker.
+				/**
+				 * 对所有器件筛选条件取交集，按包含、相等或不包含匹配返回原始行下标。
+				 * @param {Array<Array<unknown>>} rows - 清单的单元格行。
+				 * @param {object[]} rules - 字段、模式和匹配文本器件筛选条件。
+				 * @param {boolean} caseSensitive - 是否区分大小写。
+				 * @returns {number[]} 保持输入顺序的匹配下标；空器件筛选条件接受全部。
+				 */
+				function filterIndices(rows, rules, caseSensitive) {
+					const tests = rules
+						.filter(
+							/**
+							 * 忽略没有输入匹配文本的器件筛选条件。
+							 * @param {object} rule - 一条器件筛选条件。
+							 * @returns {boolean} 是否需要应用该器件筛选条件。
+							 */
+							(rule) => rule.value !== '',
+						)
+						.map(
+							/**
+							 * 预处理器件筛选条件文本并返回对应的行判断函数。
+							 * @param {object} rule - 字段下标、模式和文本组成的器件筛选条件。
+							 * @returns {Function} 判断一行是否满足器件筛选条件的函数。
+							 */
+							(rule) => {
+								const expected = caseSensitive ? rule.value : rule.value.toLocaleLowerCase();
+								return (
+									/**
+									 * 在指定字段或全部字段中判断当前器件筛选条件，并对不包含模式取反。
+									 * @param {unknown[]} row - 一行原始单元格。
+									 * @returns {boolean} 当前行是否满足器件筛选条件。
+									 */
+									(row) => {
+										const cells = rule.field === -1 ? row : [row[rule.field]];
+										const found = cells.some(
+											/**
+											 * 将空值视为空文本，并执行相等或包含比较。
+											 * @param {unknown} cell - 待匹配单元格值。
+											 * @returns {boolean} 单元格是否命中正向比较。
+											 */
+											(cell) => {
+												const text = String(cell ?? '');
+												const value = caseSensitive ? text : text.toLocaleLowerCase();
+												return rule.mode === 'equals' ? value === expected : value.includes(expected);
+											},
+										);
+										return rule.mode === 'excludes' ? !found : found;
+									}
+								);
+							},
+						);
+					const indices = [];
+					for (let i = 0; i < rows.length; i++)
+						if (
+							tests.every(
+								/**
+								 * 将当前行交给预处理后的器件筛选条件函数。
+								 * @param {Function} test - 已编译的单行判断函数。
+								 * @returns {boolean} 当前器件筛选条件是否通过。
+								 */
+								(test) => test(rows[i]),
+							)
+						)
+							indices.push(i);
+					return indices;
+				}
+				/**
+				 * 返回当前筛选结果中仍被勾选的行，保留显示顺序。
+				 * @param {number[]} indices - 当前可见下标列表。
+				 * @param {Set<number>} selected - 已勾选的原始下标。
+				 * @returns {number[]} 可导出的原始行下标。
+				 */
+				function selectedVisible(indices, selected) {
+					return indices.filter(
+						/**
+						 * 判断可见行是否在已勾选集合中。
+						 * @param {number} index - 原始行下标。
+						 * @returns {boolean} 是否保留该下标。
+						 */
+						(index) => selected.has(index),
+					);
+				}
+				const exported = { filterIndices, selectedVisible };
+				if (typeof module !== 'undefined' && module.exports) module.exports = exported;
+				else root.deviceListModel = exported;
+			}
+
+			/**
+			 * 页面加载后显示初始文案、绑定按钮操作并准备可选库。
+			 */
+			function initializeDeviceListPage() {
+				('use strict');
+				document.title = t('读取并导出器件清单');
+				document.querySelectorAll('[data-i18n]').forEach(
+					/**
+					 * 将元素的国际化键转换为当前语言文本。
+					 * @param {HTMLElement} el - 带 data-i18n 的元素。
+					 */
+					(el) => {
+						el.textContent = t(el.dataset.i18n);
+					},
+				);
+				document.querySelector('table').setAttribute('aria-label', t('Get Device List'));
+				document.addEventListener(
+					'click',
+					/**
+					 * 点击菜单外部时关闭菜单；菜单内部点击保持原处理流程。
+					 * @param {MouseEvent} event - 文档点击事件。
+					 */
+					(event) => {
+						if (activeMenu && !activeMenu.contains(event.target) && event.target !== activeMenu.trigger) closeDeviceListDropdown();
+					},
+				);
+				document.addEventListener(
+					'keydown',
+					/**
+					 * 按 Escape 时关闭当前下拉菜单。
+					 * @param {KeyboardEvent} event - 文档键盘事件。
+					 */
+					(event) => {
+						if (event.key === 'Escape') closeDeviceListDropdown();
+					},
+				);
+				document.addEventListener('scroll', closeDeviceListDropdown, true);
+				window.addEventListener('pagehide', cancelDeviceFilter);
+				$('addRule').onclick = appendDeviceFilterRow;
+				$('caseSensitive').onchange = markDeviceFiltersChanged;
+				$('apply').onclick = applyDeviceFilters;
+				$('reset').onclick = resetDeviceFilters;
+				$('previous').onclick = showPreviousDevicePage;
+				$('next').onclick = showNextDevicePage;
+				$('selectFiltered').onclick = selectFilteredDevices;
+				$('clearSelection').onclick = clearSelectedDevices;
+				$('load').onclick = readDeviceList;
+				$('export').onclick = exportSelectedDevices;
+				resetDeviceFilters();
+				loadLibrarySelector();
+			}
+			initializeDeviceListPage();
+		</script>
 	</body>
 </html>
