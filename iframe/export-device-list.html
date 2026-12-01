@@ -250,7 +250,7 @@
 			.dropdown-options {
 				position: fixed;
 				z-index: 100;
-				max-height: 220px;
+				overscroll-behavior-y: contain;
 				min-width: 150px;
 				overflow: auto;
 				background: var(--common-bg-color);
@@ -1722,7 +1722,17 @@
 						if (event.key === 'Escape') closeDeviceListDropdown();
 					},
 				);
-				document.addEventListener('scroll', closeDeviceListDropdown, true);
+				document.addEventListener(
+					'scroll',
+					/**
+					 * 页面或表格滚动时关闭固定位置的菜单，滚动菜单选项时保持展开。
+					 * @param {Event} event - 捕获到的滚动事件。
+					 */
+					(event) => {
+						if (activeMenu && !activeMenu.contains(event.target)) closeDeviceListDropdown();
+					},
+					true,
+				);
 				window.addEventListener('pagehide', cancelDeviceFilter);
 				$('addRule').onclick = appendDeviceFilterRow;
 				$('caseSensitive').onchange = markDeviceFiltersChanged;
