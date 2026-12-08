@@ -110,20 +110,27 @@ async function searchLegacyPage(settings, page) {
 	return edaObj.lib_Device.search('', settings.libraryUuid, undefined, 2, settings.perPage, page);
 }
 /**
- * 将当前页全部库记录交给对应 SDK 导出接口并保存。
+ * 将当前页库记录交给 SDK 打包。有文件时保存，未返回文件时提示重试这一页。
  * @param {object[]} items - 当前页器件或封装。
  * @param {object} settings - 库 UUID 和输出格式。
  * @param {number} page - 用于文件命名的页码。
  */
 async function saveLegacyPage(items, settings, page) {
 	legacyElements.messageBar.textContent = t('Exporting page ${1}', page);
-	const ids = [];
-	for (const item of items) ids.push(item.uuid);
+	const ids = items.map((item) => item.uuid);
 	const manager = edaObj.sys_FileManager;
-	const file = isFootprint
-		? await manager.getFootprintFileByFootprintUuid(ids, settings.libraryUuid, settings.format)
-		: await manager.getDeviceFileByDeviceUuid(ids, settings.libraryUuid, settings.format);
-	const name = file?.name || 'ProLib' + settings.format;
+	let file;
+	if (isFootprint && settings.editorMajor === 3) {
+		file = await exportV3FootprintPage(manager, items, settings, page, (message) => {
+			legacyElements.messageBar.textContent = message;
+		});
+	} else if (isFootprint) {
+		file = await manager.getFootprintFileByFootprintUuid(ids, settings.libraryUuid, settings.format);
+	} else {
+		file = await manager.getDeviceFileByDeviceUuid(ids, settings.libraryUuid, settings.format);
+	}
+	if (!file) throw new Error(t('No archive was generated for page ${1}. Turn off export all to retry this page.', page));
+	const name = file.name || 'ProLib' + settings.format;
 	await edaObj.sys_FileSystem.saveFile(file, name.split('.')[0] + '_' + page + settings.format);
 }
 /**
@@ -165,7 +172,8 @@ async function exportLegacyLibrary() {
 	try {
 		if (edaObj.sys_Environment.isClient() && edaObj.sys_Environment.isOfflineMode()) edaObj.sys_PanelControl.openBottomPanel('library');
 		const version = await edaObj.sys_Environment.getEditorCurrentVersion();
-		settings.format = Number(version.split('.')[0]) >= 3 ? '.elibz2' : '.elibz';
+		settings.editorMajor = Number(version.split('.')[0]);
+		settings.format = settings.editorMajor >= 3 ? '.elibz2' : '.elibz';
 		await runLegacyPages(settings);
 	} catch (error) {
 		legacyElements.messageBar.textContent = t('Export error: ${1}', error.message);

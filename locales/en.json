@@ -1,4 +1,8 @@
 {
+	"Reading footprint ${1} of ${2} on page ${3}": "Reading footprint ${1} of ${2} on page ${3}",
+	"EDA did not return a footprint file": "EDA did not return a footprint file",
+	"Page ${1}, footprint ${2}: ${3}. Retry this page separately with the same page size.": "Page ${1}, footprint ${2}: ${3}. Retry this page separately with the same page size.",
+	"Packing page ${1}": "Packing page ${1}",
 	"正在加载库列表": "Loading libraries",
 	"About": "About",
 	"Export Design Archive Tool": "Export Design Archive Tool v${1}",
@@ -37,6 +41,7 @@
 	"No devices to export": "No devices to export",
 	"No footprints to export": "No footprints to export",
 	"Exporting page ${1}": "Exporting page ${1}",
+	"No archive was generated for page ${1}. Turn off export all to retry this page.": "No archive was generated for page ${1}. Turn off export all to retry this page.",
 	"Device count or page number cannot be zero": "Device count or page number cannot be zero",
 	"Footprint count or page number cannot be zero": "Footprint count or page number cannot be zero",
 	"Loading device data, please wait...": "Loading device data, please wait...",

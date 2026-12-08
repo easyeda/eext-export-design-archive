@@ -18,7 +18,11 @@ function librarySource(page, name) {
 }
 function loadLibrary(page, name) {
 	const module = { exports: {} };
-	new Function('module', librarySource(page, name))(module);
+	const html = fs.readFileSync(path.join(__dirname, '../iframe', page), 'utf8');
+	const shared = html.includes('src="/iframe/js/merged-library-contents.js"')
+		? fs.readFileSync(path.join(__dirname, '../iframe/js/merged-library-contents.js'), 'utf8')
+		: '';
+	new Function('module', shared + '\n' + librarySource(page, name))(module);
 	return module.exports;
 }
 function pageWithoutLibrary(page, name) {

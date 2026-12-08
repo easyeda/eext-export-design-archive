@@ -1,4 +1,8 @@
 {
+	"Reading footprint ${1} of ${2} on page ${3}": "第 ${3} 页：正在读取封装 ${1}/${2}",
+	"EDA did not return a footprint file": "EDA 未返回封装文件",
+	"Page ${1}, footprint ${2}: ${3}. Retry this page separately with the same page size.": "第 ${1} 页封装「${2}」导出失败（${3}）。请保持每次导出数量，取消勾选全部导出，将起始页设为 ${1} 后重试。",
+	"Packing page ${1}": "正在生成第 ${1} 页封装库文件",
 	"正在加载库列表": "正在加载库列表",
 	"About": "关于",
 	"Export Design Archive Tool": "导出设计压缩包工具 v${1}",
@@ -37,6 +41,7 @@
 	"No devices to export": "没有器件可供导出",
 	"No footprints to export": "没有封装可供导出",
 	"Exporting page ${1}": "正在导出第 ${1} 页",
+	"No archive was generated for page ${1}. Turn off export all to retry this page.": "第 ${1} 页未生成压缩包。可取消勾选全部导出，单独重试这一页。",
 	"Device count or page number cannot be zero": "导出器件数或页数不能为零",
 	"Footprint count or page number cannot be zero": "导出封装数或页数不能为零",
 	"Loading device data, please wait...": "正在加载器件数据，请稍候...",
