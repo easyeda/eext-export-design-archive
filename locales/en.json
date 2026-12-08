@@ -1,8 +1,11 @@
 {
 	"Reading footprint ${1} of ${2} on page ${3}": "Reading footprint ${1} of ${2} on page ${3}",
 	"EDA did not return a footprint file": "EDA did not return a footprint file",
-	"Page ${1}, footprint ${2}: ${3}. Retry this page separately with the same page size.": "Page ${1}, footprint ${2}: ${3}. Retry this page separately with the same page size.",
-	"Packing page ${1}": "Packing page ${1}",
+	"Page ${1}, footprint ${2}: ${3}. Check access to this footprint and export again.": "Page ${1}, footprint ${2}: ${3}. Check access to this footprint and export again.",
+	"Packing footprint library": "Packing footprint library",
+	"Footprints per read:": "Footprints per read:",
+	"Export all saves the entire footprint library in one file.": "Export all saves the entire footprint library in one file.",
+	"Turn off export all to choose a start page.": "Turn off export all to choose a start page.",
 	"正在加载库列表": "Loading libraries",
 	"About": "About",
 	"Export Design Archive Tool": "Export Design Archive Tool v${1}",

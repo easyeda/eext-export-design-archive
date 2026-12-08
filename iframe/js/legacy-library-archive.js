@@ -58,17 +58,37 @@ legacyElements.messageBar.textContent = t('Please set export parameters');
  * 根据是否全量导出切换起始页输入可用状态。
  */
 function updateLegacyPage() {
-	legacyElements.page.disabled = legacyElements.exportAll.checked;
+	legacyElements.page.readOnly = legacyElements.exportAll.checked;
+	legacyElements.page.title = legacyElements.exportAll.checked ? t('Turn off export all to choose a start page.') : '';
 }
-legacyElements.exportAll.onclick = updateLegacyPage;
+let scopeEdited = false;
+legacyElements.exportAll.onclick = () => {
+	scopeEdited = true;
+	updateLegacyPage();
+};
 document.getElementById('exportAllSpan').onclick =
 	/**
 	 * 点击全量导出文字时切换复选框并同步起始页状态。
 	 */
 	function () {
+		scopeEdited = true;
 		legacyElements.exportAll.checked = !legacyElements.exportAll.checked;
 		updateLegacyPage();
 	};
+// 在库列表加载期间应用 V3 的整库默认值；用户手动选过范围时保留其选择。
+const footprintDefaultsReady = isFootprint ? initializeFootprintDefaults() : Promise.resolve();
+async function initializeFootprintDefaults() {
+	try {
+		const version = await edaObj.sys_Environment.getEditorCurrentVersion();
+		if (Number.parseInt(version, 10) !== 3) return;
+		if (!scopeEdited) legacyElements.exportAll.checked = true;
+		updateLegacyPage();
+		document.getElementById('itemsPerPageLabel').textContent = t('Footprints per read:');
+		document.getElementById('browserTip').textContent = t('Export all saves the entire footprint library in one file.');
+	} catch {
+		// 导出时会再读取版本，通过表单已有的错误提示处理读取失败。
+	}
+}
 /**
  * 首次点击时读取个人、工程、收藏与团队库并填充选项。
  */
@@ -119,16 +139,9 @@ async function saveLegacyPage(items, settings, page) {
 	legacyElements.messageBar.textContent = t('Exporting page ${1}', page);
 	const ids = items.map((item) => item.uuid);
 	const manager = edaObj.sys_FileManager;
-	let file;
-	if (isFootprint && settings.editorMajor === 3) {
-		file = await exportV3FootprintPage(manager, items, settings, page, (message) => {
-			legacyElements.messageBar.textContent = message;
-		});
-	} else if (isFootprint) {
-		file = await manager.getFootprintFileByFootprintUuid(ids, settings.libraryUuid, settings.format);
-	} else {
-		file = await manager.getDeviceFileByDeviceUuid(ids, settings.libraryUuid, settings.format);
-	}
+	const file = isFootprint
+		? await manager.getFootprintFileByFootprintUuid(ids, settings.libraryUuid, settings.format)
+		: await manager.getDeviceFileByDeviceUuid(ids, settings.libraryUuid, settings.format);
 	if (!file) throw new Error(t('No archive was generated for page ${1}. Turn off export all to retry this page.', page));
 	const name = file.name || 'ProLib' + settings.format;
 	await edaObj.sys_FileSystem.saveFile(file, name.split('.')[0] + '_' + page + settings.format);
@@ -152,6 +165,7 @@ async function runLegacyPages(settings) {
  * 校验旧版表单并选择导出格式，在 SDK 操作结束后恢复按钮。
  */
 async function exportLegacyLibrary() {
+	await footprintDefaultsReady;
 	const settings = {
 		libraryUuid: legacyElements.librarySelect.value,
 		perPage: Number(legacyElements.itemsOfPage.value),
@@ -174,7 +188,14 @@ async function exportLegacyLibrary() {
 		const version = await edaObj.sys_Environment.getEditorCurrentVersion();
 		settings.editorMajor = Number(version.split('.')[0]);
 		settings.format = settings.editorMajor >= 3 ? '.elibz2' : '.elibz';
-		await runLegacyPages(settings);
+		if (isFootprint && settings.editorMajor === 3) {
+			const exported = await exportV3Footprints(settings, (message) => {
+				legacyElements.messageBar.textContent = message;
+			});
+			legacyElements.messageBar.textContent = t(exported ? 'Export completed' : 'No footprints to export');
+		} else {
+			await runLegacyPages(settings);
+		}
 	} catch (error) {
 		legacyElements.messageBar.textContent = t('Export error: ${1}', error.message);
 	} finally {

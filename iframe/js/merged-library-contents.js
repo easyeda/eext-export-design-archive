@@ -135,17 +135,21 @@ class MergedLibraryContents {
 			for (const document of this.documents.values()) {
 				const type = ['SYMBOL', 'FOOTPRINT'].includes(document.docType) ? document.docType : 'OTHER';
 				if (group !== 'ALL' && group !== type) continue;
-				if (parts.length) {
-					const last = parts.length - 1;
-					const source = parts[last];
-					const lineEnd = source.match(/(?:\r?\n)+$/)?.[0] || '';
-					const content = source.slice(0, source.length - lineEnd.length);
-					parts[last] = content + (content.endsWith('|') ? '' : '|') + (lineEnd || '\n');
-				}
 				parts.push(document.source);
 			}
 		}
-		return parts.join('');
+		return this.joinSources(parts);
+	}
+	/** 保留每份库文档的原始内容，只补齐相邻来源的记录边界。 */
+	joinSources(parts) {
+		return parts
+			.map((source, index) => {
+				if (index === parts.length - 1) return source;
+				const lineEnd = source.match(/(?:\r?\n)+$/)?.[0] || '';
+				const content = source.slice(0, source.length - lineEnd.length);
+				return content + (content.endsWith('|') ? '' : '|') + (lineEnd || '\n');
+			})
+			.join('');
 	}
 	/**
 	 * 读取附加二进制资源，同名且内容不同的资源不允许覆盖。
@@ -180,16 +184,27 @@ class MergedLibraryContents {
 		const manifest = zip.file(this.manifestName);
 		if (!manifest) throw new Error('缺少库索引 ' + this.manifestName);
 		this.mergeMetadata(JSON.parse(await manifest.async('string')), item);
-		let hasSource = false;
+		const sources = [];
 		for (const [name, entry] of Object.entries(zip.files)) {
 			if (entry.dir || name === this.manifestName) continue;
 			if (name.endsWith('.elibu')) {
-				hasSource = true;
-				this.mergeDocuments(await entry.async('string'));
+				sources.push(await entry.async('string'));
 			} else await this.mergeResource(name, entry);
 		}
-		if (this.section === 'footprints' && !this.documents.has('FOOTPRINT:' + item.uuid)) throw new Error('库索引对应的封装文档缺失：' + item.uuid);
-		if (!hasSource) throw new Error('缺少 .elibu 库文档');
+		if (!sources.length) throw new Error('缺少 .elibu 库文档');
+		if (this.section === 'footprints') {
+			// EDA 原生封装库依次拼接每个封装的完整源文档。FONT 等子文档的标识可在不同封装内重复。
+			const source = this.joinSources(sources);
+			const valid = source.split(/\r?\n/).some((line) => {
+				if (!line.includes('"DOCHEAD"')) return false;
+				const head = this.readDocumentHead(line);
+				return head?.docType === 'FOOTPRINT' && head.uuid === item.uuid;
+			});
+			if (!valid) throw new Error('库索引对应的封装文档缺失：' + item.uuid);
+			this.storeDocument({ docType: 'FOOTPRINT', uuid: item.uuid }, source);
+		} else {
+			for (const source of sources) this.mergeDocuments(source);
+		}
 	}
 	/**
 	 * 将合并后的文档、索引与资源压缩为一个 elibz2 文件。

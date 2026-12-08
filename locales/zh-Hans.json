@@ -1,8 +1,11 @@
 {
 	"Reading footprint ${1} of ${2} on page ${3}": "第 ${3} 页：正在读取封装 ${1}/${2}",
 	"EDA did not return a footprint file": "EDA 未返回封装文件",
-	"Page ${1}, footprint ${2}: ${3}. Retry this page separately with the same page size.": "第 ${1} 页封装「${2}」导出失败（${3}）。请保持每次导出数量，取消勾选全部导出，将起始页设为 ${1} 后重试。",
-	"Packing page ${1}": "正在生成第 ${1} 页封装库文件",
+	"Page ${1}, footprint ${2}: ${3}. Check access to this footprint and export again.": "第 ${1} 页封装「${2}」：${3}。请确认该封装可单独导出后重新导出。",
+	"Packing footprint library": "正在生成封装库文件",
+	"Footprints per read:": "每页读取数量：",
+	"Export all saves the entire footprint library in one file.": "已勾选“导出全部封装”时，所有页会自动合成一个封装库文件。",
+	"Turn off export all to choose a start page.": "整库导出从第 1 页开始。取消勾选全部导出后可选择起始页。",
 	"正在加载库列表": "正在加载库列表",
 	"About": "关于",
 	"Export Design Archive Tool": "导出设计压缩包工具 v${1}",
